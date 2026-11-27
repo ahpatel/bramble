@@ -37,3 +37,10 @@ onTeardown(() => {
 	cached = null;
 	cachedAt = Number.NEGATIVE_INFINITY;
 });
+
+/** Test seam: the one-frame cache outlives a jsdom test's DOM, so suites that stub geometry
+ *  reset it between tests or a stale offset leaks into the next assertion. */
+export function resetHostOffsetForTest(): void {
+	cached = null;
+	cachedAt = Number.NEGATIVE_INFINITY;
+}

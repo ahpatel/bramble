@@ -10,7 +10,7 @@ import {
 	setAutofillIndex,
 	TEST_VEK_KEY,
 } from "../test/test-harness";
-import { invalidatePageFields } from "./field-model";
+import { getPageFields, invalidatePageFields } from "./field-model";
 
 // Regression for issue #20: unlocking the vault while a "Vault locked" picker is open must
 // replace it with suggestions in place, even though unlocking (via the toolbar/pop-out) moves
@@ -141,13 +141,13 @@ vi.mock("./lifecycle", () => ({
 		teardownCallback = cb;
 	},
 }));
-let frameIsLegible = true;
-vi.mock("./legibility", () => ({ isLegible: () => frameIsLegible, EARLY_CLICK_MS: 500 }));
 vi.mock("./corner-prompt", () => ({
 	handleCornerField: vi.fn(),
 	handleCornerPromptShow: vi.fn(),
 	queryCornerPrompt: vi.fn(),
 }));
+let frameIsLegible = true;
+vi.mock("./legibility", () => ({ hostIsTrustworthy: () => frameIsLegible, EARLY_CLICK_MS: 500 }));
 vi.mock("./capture", () => ({ maybeCommitCapture: vi.fn(), onPasswordEnter: vi.fn() }));
 const fillTextField = vi.fn(() => true);
 // What fill.ts would report as the password most recently put into the page. Drives the
@@ -737,119 +737,6 @@ describe("content: strong-password suggestion on signup", () => {
 	});
 });
 
-// #215: the fill shortcut fills the site's first login, or the first whose username starts with
-// what is typed in the username field.
-describe("content: the fill shortcut", () => {
-	const logins = [
-		{ id: "1", name: "Example", secondary: "alice@example.com" },
-		{ id: "2", name: "Example", secondary: "bob@example.com" },
-		{ id: "3", name: "Zed's", secondary: "zed@example.com" },
-	];
-
-	beforeEach(() => {
-		safeRequest.mockClear();
-		pendingQueryResponses.length = 0;
-		pendingSelectResponses.length = 0;
-		vi.spyOn(document, "hasFocus").mockReturnValue(true);
-		// jsdom has no layout; the shortcut only fills a field that is drawn.
-		vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({
-			width: 200,
-			height: 24,
-			top: 0,
-			left: 0,
-			right: 200,
-			bottom: 24,
-			x: 0,
-			y: 0,
-			toJSON: () => ({}),
-		} as DOMRect);
-		document.body.innerHTML = `
-			<form>
-				<input id="user" type="email" name="email" autocomplete="username" />
-				<input id="pass" type="password" name="password" autocomplete="current-password" />
-			</form>`;
-		invalidatePageFields();
-	});
-
-	async function press(typed = ""): Promise<string | undefined> {
-		(document.getElementById("user") as HTMLInputElement).value = typed;
-		send({ type: "AUTOFILL_SHORTCUT" });
-		await Promise.resolve();
-		send({ type: "AUTOFILL_MATCHES", payload: result({ logins }) });
-		await vi.waitFor(() =>
-			expect(safeRequest).toHaveBeenCalledWith(
-				expect.objectContaining({ type: "AUTOFILL_SELECT" }),
-			),
-		);
-		const select = safeRequest.mock.calls
-			.map(([m]) => m as { type?: string; payload?: { entryId?: string } })
-			.find((m) => m.type === "AUTOFILL_SELECT");
-		return select?.payload?.entryId;
-	}
-
-	it("fills the site's first login", async () => {
-		expect(await press()).toBe("1");
-	});
-
-	it("fills the first whose username starts with what is typed", async () => {
-		expect(await press("bo")).toBe("2");
-	});
-
-	it("falls back to the name, then the first, when no username starts with it", async () => {
-		expect(await press("zed's")).toBe("3");
-		safeRequest.mockClear();
-		expect(await press("nobody")).toBe("1");
-	});
-});
-
-// #213: a login field's matches end with a row to save another login for the site.
-describe("content: the new-login row", () => {
-	beforeEach(() => {
-		showMatches.mockClear();
-		removePicker.mockClear();
-		pickerState.host = null;
-		pickerState.anchor = null;
-		pendingQueryResponses.length = 0;
-		document.body.innerHTML = `
-			<form>
-				<input id="user" type="email" name="email" autocomplete="username" />
-				<input id="pass" type="password" name="password" autocomplete="current-password" />
-			</form>`;
-		invalidatePageFields();
-	});
-
-	it("is offered under a login field's matches, and opens the create form", () => {
-		const user = document.getElementById("user") as HTMLInputElement;
-		user.focus();
-		send({ type: "VAULT_LOCK_STATE", payload: { locked: false } });
-		send({
-			type: "AUTOFILL_MATCHES",
-			payload: result({ logins: [{ id: "1", name: "Example", secondary: "user@example.com" }] }),
-		});
-		expect(showMatches.mock.calls.at(-1)?.[1]).toBe(user);
-		expect(showMatches.mock.calls.at(-1)?.[2]).toEqual({ newLogin: true });
-
-		safeSendMessage.mockClear();
-		newLoginCb?.();
-		expect(safeSendMessage).toHaveBeenCalledWith({
-			type: "POPOUT_OPEN",
-			payload: { reason: "new-login" },
-		});
-		expect(removePicker).toHaveBeenCalled();
-	});
-	it("is only on the username field", () => {
-		const pass = document.getElementById("pass") as HTMLInputElement;
-		pass.focus();
-		send({ type: "VAULT_LOCK_STATE", payload: { locked: false } });
-		send({
-			type: "AUTOFILL_MATCHES",
-			payload: result({ logins: [{ id: "1", name: "Example", secondary: "user@example.com" }] }),
-		});
-		expect(showMatches.mock.calls.at(-1)?.[1]).toBe(pass);
-		expect(showMatches.mock.calls.at(-1)?.[2]).toBeUndefined();
-	});
-});
-
 describe("content: username filter on login picker", () => {
 	const logins = [
 		{ id: "1", name: "GitHub", secondary: "alice@example.com" },
@@ -1130,6 +1017,39 @@ describe("content: direct select response binding", () => {
 			},
 		});
 		expect(fillForm).toHaveBeenCalledWith("me", "secret", false, other);
+	});
+
+	it("ignores a script-focused password box the model did not place", () => {
+		// The cycle command is a trusted gesture, but the field it lands in is page-chosen: a
+		// page can focus a password input of its own and wait for the chord. Only a rendered
+		// field the page model placed may receive the fill.
+		document.body.insertAdjacentHTML("beforeend", `<input id="decoy" type="password" />`);
+		invalidatePageFields();
+		const decoy = document.getElementById("decoy") as HTMLInputElement;
+		// Rendered-looking, so only the model-placement check can refuse it.
+		decoy.getBoundingClientRect = () =>
+			({
+				x: 40,
+				y: 300,
+				left: 40,
+				top: 300,
+				width: 200,
+				height: 30,
+				right: 240,
+				bottom: 330,
+				toJSON: () => ({}),
+			}) as DOMRect;
+		decoy.focus();
+		expect(getPageFields().login.password?.id).toBe("pass");
+
+		send({
+			type: "AUTOFILL_MATCHES",
+			payload: result({ logins: [{ id: "1", name: "Example", secondary: "me" }] }),
+		});
+		send({ type: "AUTOFILL_CYCLE", payload: { back: false } });
+
+		expect(pendingSelectResponses).toHaveLength(0);
+		expect(fillForm).not.toHaveBeenCalled();
 	});
 
 	it("makes a late direct response inert after the anchor is replaced", () => {
@@ -2050,6 +1970,142 @@ describe("content: the rendered match list is capped", () => {
 	});
 });
 
+describe("content: a code widget whose boxes have wrappers of their own", () => {
+	const CODE = { id: "1", name: "Example", secondary: "123 456" };
+
+	beforeEach(() => {
+		showMatches.mockClear();
+		pendingQueryResponses.length = 0;
+		document.body.innerHTML = `<div>${Array.from(
+			{ length: 6 },
+			(_, i) =>
+				`<div class="cell"><div><input id="d${i}" type="text" inputmode="numeric" maxlength="1" autocomplete="new-password" /></div></div>`,
+		).join("")}</div>`;
+		invalidatePageFields();
+	});
+
+	it("offers the code on any box", () => {
+		for (const id of ["d0", "d3"]) {
+			showMatches.mockClear();
+			(document.getElementById(id) as HTMLInputElement).focus();
+			send({ type: "VAULT_LOCK_STATE", payload: { locked: false } });
+			pendingQueryResponses.pop()?.({ ok: true, data: result({ otps: [CODE] }) });
+			expect(showMatches.mock.calls.at(-1)?.[0]).toEqual([CODE]);
+		}
+	});
+});
+
+describe("content: the fill shortcut", () => {
+	const logins = [
+		{ id: "1", name: "Example", secondary: "alice@example.com" },
+		{ id: "2", name: "Example", secondary: "bob@example.com" },
+		{ id: "3", name: "Zed's", secondary: "zed@example.com" },
+	];
+
+	beforeEach(() => {
+		safeRequest.mockClear();
+		pendingQueryResponses.length = 0;
+		pendingSelectResponses.length = 0;
+		vi.spyOn(document, "hasFocus").mockReturnValue(true);
+		// jsdom has no layout; the shortcut only fills a field that is drawn.
+		vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({
+			width: 200,
+			height: 24,
+			top: 0,
+			left: 0,
+			right: 200,
+			bottom: 24,
+			x: 0,
+			y: 0,
+			toJSON: () => ({}),
+		} as DOMRect);
+		document.body.innerHTML = `
+			<form>
+				<input id="user" type="email" name="email" autocomplete="username" />
+				<input id="pass" type="password" name="password" autocomplete="current-password" />
+			</form>`;
+		invalidatePageFields();
+	});
+
+	async function press(typed = ""): Promise<string | undefined> {
+		(document.getElementById("user") as HTMLInputElement).value = typed;
+		send({ type: "AUTOFILL_SHORTCUT" });
+		await Promise.resolve();
+		send({ type: "AUTOFILL_MATCHES", payload: result({ logins }) });
+		await vi.waitFor(() =>
+			expect(safeRequest).toHaveBeenCalledWith(
+				expect.objectContaining({ type: "AUTOFILL_SELECT" }),
+			),
+		);
+		const select = safeRequest.mock.calls
+			.map(([m]) => m as { type?: string; payload?: { entryId?: string } })
+			.find((m) => m.type === "AUTOFILL_SELECT");
+		return select?.payload?.entryId;
+	}
+
+	it("fills the site's first login", async () => {
+		expect(await press()).toBe("1");
+	});
+
+	it("fills the first whose username starts with what is typed", async () => {
+		expect(await press("bo")).toBe("2");
+	});
+
+	it("falls back to the name, then the first, when no username starts with it", async () => {
+		expect(await press("zed's")).toBe("3");
+		safeRequest.mockClear();
+		expect(await press("nobody")).toBe("1");
+	});
+});
+
+// #213: a login field's matches end with a row to save another login for the site.
+
+describe("content: the new-login row", () => {
+	beforeEach(() => {
+		showMatches.mockClear();
+		removePicker.mockClear();
+		pickerState.host = null;
+		pickerState.anchor = null;
+		pendingQueryResponses.length = 0;
+		document.body.innerHTML = `
+			<form>
+				<input id="user" type="email" name="email" autocomplete="username" />
+				<input id="pass" type="password" name="password" autocomplete="current-password" />
+			</form>`;
+		invalidatePageFields();
+	});
+
+	it("is offered under a login field's matches, and opens the create form", () => {
+		const user = document.getElementById("user") as HTMLInputElement;
+		user.focus();
+		send({ type: "VAULT_LOCK_STATE", payload: { locked: false } });
+		send({
+			type: "AUTOFILL_MATCHES",
+			payload: result({ logins: [{ id: "1", name: "Example", secondary: "user@example.com" }] }),
+		});
+		expect(showMatches.mock.calls.at(-1)?.[1]).toBe(user);
+		expect(showMatches.mock.calls.at(-1)?.[2]).toEqual(expect.objectContaining({ newLogin: true }));
+
+		safeSendMessage.mockClear();
+		newLoginCb?.();
+		expect(safeSendMessage).toHaveBeenCalledWith({
+			type: "POPOUT_OPEN",
+			payload: { reason: "new-login" },
+		});
+		expect(removePicker).toHaveBeenCalled();
+	});
+	it("is only on the username field", () => {
+		const pass = document.getElementById("pass") as HTMLInputElement;
+		pass.focus();
+		send({ type: "VAULT_LOCK_STATE", payload: { locked: false } });
+		send({
+			type: "AUTOFILL_MATCHES",
+			payload: result({ logins: [{ id: "1", name: "Example", secondary: "user@example.com" }] }),
+		});
+		expect(showMatches.mock.calls.at(-1)?.[1]).toBe(pass);
+		expect(showMatches.mock.calls.at(-1)?.[2]).not.toHaveProperty("newLogin");
+	});
+});
 
 describe("content: launch and fill", () => {
 	const FILL = {

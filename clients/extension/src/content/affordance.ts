@@ -4,7 +4,7 @@
 import { anchorIsLive } from "./detection";
 import { hostOffset } from "./host-offset";
 import { t } from "./i18n";
-import { effectiveOpacity } from "./legibility";
+import { hostIsTrustworthy } from "./legibility";
 import { onTeardown } from "./lifecycle";
 import { MARK_BUTTON, MARK_INSET } from "./mark";
 import { fieldInkIsVisible, parseColor } from "./skin";
@@ -839,39 +839,21 @@ function flash(
 	}, total + 60);
 }
 
-/** Whether the mark is actually painted where the user can see it. The Enter fill paths use this
- *  as their trust gate: a page that hides, fades, covers, moves or camouflages the mark cannot turn
- *  a stray Enter into a credential fill. The host is pointer-events: none except for the button, so
- *  the hit test is taken at the button and resolves to the host (closed shadow content is
- *  retargeted). */
+/** Whether the mark is actually painted where the user can see it. The Enter completion uses
+ *  this as its trust gate: a page that hides, fades, covers, moves or camouflages the mark
+ *  cannot turn a stray Enter into even a username completion. Everything but the two mark-specific
+ *  checks is the shared page-side rule (legibility.ts), with the mark's own size floor and the
+ *  button's rect: the host is pointer-events: none except for the button, so the hit test has to
+ *  run where the button is. */
 function markTrustworthy(): boolean {
 	if (!visible || !markAllowed || !host || !markEl?.isConnected || !field) return false;
-	const fieldRect = field.getBoundingClientRect();
 	const rect = markEl.getBoundingClientRect();
-	if (rect.width < 16 || rect.height < 16) return false;
 	// The mark's centre must still be on its field: a page that moves the host elsewhere has not
 	// drawn a confirmation for this field, whatever the button's own box says.
 	const cx = rect.left + rect.width / 2;
 	const cy = rect.top + rect.height / 2;
+	const fieldRect = field.getBoundingClientRect();
 	if (cx < fieldRect.left || cx > fieldRect.right || cy < fieldRect.top || cy > fieldRect.bottom) {
-		return false;
-	}
-	if (
-		rect.bottom <= 0 ||
-		rect.right <= 0 ||
-		rect.top >= window.innerHeight ||
-		rect.left >= window.innerWidth
-	) {
-		return false;
-	}
-	const hostCs = getComputedStyle(host);
-	if (hostCs.visibility === "hidden" || hostCs.display === "none") return false;
-	if (effectiveOpacity(host) < 0.9) return false;
-	if (
-		(hostCs.filter && hostCs.filter !== "none") ||
-		(hostCs.mixBlendMode && hostCs.mixBlendMode !== "normal") ||
-		(hostCs.clipPath && hostCs.clipPath !== "none")
-	) {
 		return false;
 	}
 	// A page can set --mark-ink on the host. A transparent or camouflaged mark is not a
@@ -886,11 +868,7 @@ function markTrustworthy(): boolean {
 			? computedInk
 			: host.style.getPropertyValue("--mark-ink") || "#4b5563";
 	if (!fieldInkIsVisible(field, ink)) return false;
-	// jsdom and engines without CSSOM View: fail open, the way the picker's reachability test does.
-	if (typeof document.elementFromPoint !== "function") return true;
-	const top = document.elementFromPoint(cx, cy);
-	if (!top) return false;
-	return top === host || host.contains(top);
+	return hostIsTrustworthy(host, { minWidth: 16, minHeight: 16, rect, strictHit: true });
 }
 
 /** Shortcut-only mode: no mark, no ghost, but the pick chip still reports a fill. */

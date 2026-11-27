@@ -332,6 +332,15 @@ describe("picker: only the iframe's port can pick", () => {
 		await vi.waitFor(() => expect(picks).toEqual([[MATCH.id, false]]));
 	});
 
+	it("ignores a pick for an entry it never rendered", async () => {
+		const { uiPort, picks } = await setup();
+
+		uiPort.postMessage({ type: "UI_PICK", entryId: "not-rendered", otpOnly: false });
+		await settle();
+
+		expect(picks).toEqual([]);
+	});
+
 	// #213: the new-login row rides the same port, and a render with it counts one more row.
 	it("passes the new-login row to the iframe and reports its choice", async () => {
 		const { uiPort, posts, field } = await setup();

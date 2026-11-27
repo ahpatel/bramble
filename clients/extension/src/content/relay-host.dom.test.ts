@@ -17,6 +17,7 @@ vi.mock("./content-api", () => ({
 const EXT_ORIGIN = "chrome-extension://abcdefghijklmnopabcdefghijklmnop";
 vi.mock("./lifecycle", () => ({ onTeardown: vi.fn() }));
 
+import { resetHostOffsetForTest } from "./host-offset";
 import { closeRelayHost, destroyRelayHost, hostedFrameForTest, showRelayHost } from "./relay-host";
 
 const ANCHOR = { relayId: "relay-1", rect: { x: 24, y: 320, width: 432, height: 32 } };
@@ -55,6 +56,9 @@ function stubRect(el: Element, r: { x: number; y: number; width: number; height:
 
 beforeEach(() => {
 	document.body.innerHTML = "";
+	// hostOffset caches its probe read for a frame; a stubbed rect from the previous test must
+	// not leak into this one.
+	resetHostOffsetForTest();
 });
 
 afterEach(() => {
@@ -90,14 +94,6 @@ describe("hosting a descendant's picker", () => {
 		expect(hostEl()!.style.transform).toBe("translate3d(24px, 795px, 0)");
 	});
 
-	it("re-parks rather than stacking a second host on repeat anchors", () => {
-		showRelayHost(ANCHOR);
-		showRelayHost({ relayId: "relay-1", rect: { ...ANCHOR.rect, y: 400 } });
-
-		expect(document.body.querySelectorAll("div[id^='tp-']")).toHaveLength(1);
-		expect(hostEl()!.style.transform).toBe("translate3d(24px, 434px, 0)");
-	});
-
 	it("tells the UI each time it moves the host, and not when it stays put", () => {
 		// The UI holds clicks until the picker has sat still, and only this frame sees it move.
 		showRelayHost(ANCHOR);
@@ -110,7 +106,18 @@ describe("hosting a descendant's picker", () => {
 		showRelayHost({ relayId: "relay-1", rect: { ...ANCHOR.rect, y: 400 } });
 		showRelayHost({ relayId: "relay-1", rect: { ...ANCHOR.rect, y: 400 } });
 
-		expect(sent).toEqual([{ type: "UI_MOVED" }]);
+		// position() also posts the viewport cap; the move signal is the one under test here.
+		expect(sent.filter((m) => (m as { type?: string }).type === "UI_MOVED")).toEqual([
+			{ type: "UI_MOVED" },
+		]);
+	});
+
+	it("re-parks rather than stacking a second host on repeat anchors", () => {
+		showRelayHost(ANCHOR);
+		showRelayHost({ relayId: "relay-1", rect: { ...ANCHOR.rect, y: 400 } });
+
+		expect(document.body.querySelectorAll("div[id^='tp-']")).toHaveLength(1);
+		expect(hostEl()!.style.transform).toBe("translate3d(24px, 434px, 0)");
 	});
 
 	it("replaces the host when a different relay takes over", () => {
@@ -253,6 +260,21 @@ describe("clickjacking watchdog", () => {
 		stubRect(host, { x: 24, y: 354, width: 432, height: 4 });
 		await tick();
 
+		expect(hostEl()).toBeNull();
+	});
+});
+
+describe("clickjacking watchdog ancestors", () => {
+	it("tears the host down when an ancestor makes it transparent", async () => {
+		showRelayHost(ANCHOR);
+		const host = hostEl()!;
+		const frame = frameOf();
+		stubRect(frame, { x: 24, y: 354, width: 432, height: 120 });
+		stubRect(host, { x: 24, y: 354, width: 432, height: 120 });
+		document.elementFromPoint = () => host;
+		await tick();
+		document.body.style.opacity = "0.2";
+		await tick();
 		expect(hostEl()).toBeNull();
 	});
 });
