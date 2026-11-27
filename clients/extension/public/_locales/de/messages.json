@@ -230,5 +230,9 @@
 	"hudFillRefused": {
 		"message": "Ausfüllen nicht möglich",
 		"description": "HUD shown when a keyboard pick cannot fill, such as when the vault is locked or the site no longer matches."
+	},
+	"enterKey": {
+		"message": "Enter",
+		"description": "Label on the keycap that accepts the inline username completion."
 	}
 }

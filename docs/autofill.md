@@ -341,8 +341,10 @@ land; that gap is the reason Enter is capped at the username. A fully typed user
 completion to accept, so Enter keeps its native submit.
 
 With the menu open, Enter belongs to the menu: an arrow-highlighted row wins and fills both fields,
-like a click. An empty or page-prefilled field keeps Enter as the form's submit, so a credential
-is not filled just by focusing.
+like a click. With no highlighted row, Enter takes the field's visible completion (the username,
+never a password) when one is showing, and otherwise keeps its native submit. An empty or
+page-prefilled field keeps Enter as the form's submit, so a credential is not filled just by
+focusing.
 
 ### The adaptive skin
 

@@ -600,6 +600,13 @@ function applySelectResponse(
 	);
 	fillCustomFields(data.payload.customFields, data.isAuto);
 	fillOtp(data.payload.totp);
+	// The pick ends the typed-filter session. The field now holds the chosen username, so a second
+	// mark click should offer every login for the site, not just the one just filled.
+	const usernameField = getPageFields().login.username;
+	if (usernameField) {
+		typedUsernameQuery.delete(usernameField);
+		updateAffordance(usernameField);
+	}
 	// Refresh the cache so the site's "last used" carry reaches the next menu open. `silenceAutoOpen`
 	// is set by the pick, so the result updates the cache without reopening the panel.
 	if (intent.refresh) queryAutofill();
@@ -1216,6 +1223,44 @@ function entryName(id: string): string | undefined {
 	return all.find((match) => match.id === id)?.name;
 }
 
+/**
+ * Accept the completion with Enter: the field takes the username the ghost was showing, and
+ * nothing else.
+ *
+ * Enter never fetches a password. `markTrustworthy` below is a page-side check, and a page-side
+ * check cannot vouch for what the user actually sees: `elementFromPoint` skips an overlay with
+ * `pointer-events: none`, so an opaque overlay over the field passes while the completion beneath
+ * it is invisible. The username is the one value the user was already typing toward, so taking it
+ * is capped damage; the password stays behind a pick in the menu or the browser command, both of
+ * which are gestures the page cannot synthesize.
+ *
+ * A completion is only offered after the user has typed at least one character, so a page that
+ * focuses its own field on load cannot turn a stray Enter into a fill. A page-prefilled value (or a
+ * browser autofill) must not turn the submit key into a Bramble completion either. Tab is
+ * deliberately not involved; it keeps its native focus move.
+ */
+function acceptInlineSuggestion(): boolean {
+	if (autofillTrigger !== "icon" || !inlineSuggestion) return false;
+	const { field, username } = inlineSuggestion;
+	if (deepActiveElement() !== field || !field.isConnected) return false;
+	// The ghost completes the user's own text; it is never an empty-field fill.
+	if (!typedUsernameQuery.get(field)) return false;
+	// The mark is the visible confirmation; a page that hid, faded or covered it must not turn a
+	// stray Enter into a completion it never saw.
+	if (!affordance.markTrustworthy()) {
+		clearInlineSuggestion();
+		return false;
+	}
+	fillTextField(field, username);
+	// Identifier-first pages (Google, Yahoo) have no visible password on this step: let Enter
+	// submit so the page advances, and the next step's mark offers the password. With a password
+	// field on screen the completion is the whole action for now; a second Enter submits, as the
+	// form's own submit was never taken away.
+	const password = getPageFields().login.password;
+	const identifierFirst = !password || !isRendered(password);
+	clearInlineSuggestion();
+	return !identifierFirst;
+}
 
 /** Apply the click-behaviour mode. Never opens a panel by itself; the caller decides what the
  *  change should show on the field already in front of the user. */
@@ -1470,13 +1515,9 @@ function openPickerFor(field: HTMLInputElement): void {
 		queryAutofill();
 		return;
 	}
-	// A single saved login has nothing to disambiguate: get out of the way while the user
-	// types their own value. This is a property of the site (how many logins it has), not of
-	// how the typed query narrows them, so it uses the unfiltered count.
-	if (cachedResult.logins.length === 1 && field.value) {
-		removePicker();
-		return;
-	}
+	// The list is filtered by the typed query, so a single login that matches the prefix stays
+	// visible (with its completion) and one that does not is removed by showLoginPicker. The old
+	// unconditional "get out of the way" removed the menu before the filter could be seen.
 	showLoginPicker(field, cachedResult.logins);
 }
 
@@ -2174,6 +2215,18 @@ function bootstrap(): void {
 		true,
 	);
 
+	// The completion follows the caret. `selectionchange` covers arrow keys and a click inside the
+	// field, which no `input` event reports. Throttled to one frame: it fires for every selection
+	// in the document, and only the username field matters here.
+	let previewRaf = 0;
+	document.addEventListener("selectionchange", () => {
+		if (previewRaf) return;
+		previewRaf = requestAnimationFrame(() => {
+			previewRaf = 0;
+			const field = getPageFields().login.username;
+			if (field && deepActiveElement() === field) updateInlinePreview(field);
+		});
+	});
 
 	window.addEventListener("scroll", () => repositionPicker(), true);
 	window.addEventListener("resize", () => repositionPicker(), true);
