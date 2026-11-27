@@ -234,5 +234,13 @@
 	"enterKey": {
 		"message": "Enter",
 		"description": "Label on the keycap that accepts the inline username completion."
+	},
+	"cmdAutofillCycle": {
+		"message": "Preencher o próximo login salvo",
+		"description": "Keyboard-shortcut command label shown in chrome://extensions/shortcuts."
+	},
+	"cmdAutofillCycleBack": {
+		"message": "Preencher o login salvo anterior",
+		"description": "Keyboard-shortcut command label shown in chrome://extensions/shortcuts."
 	}
 }

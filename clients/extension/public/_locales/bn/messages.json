@@ -234,5 +234,13 @@
 	"enterKey": {
 		"message": "Enter",
 		"description": "Label on the keycap that accepts the inline username completion."
+	},
+	"cmdAutofillCycle": {
+		"message": "পরবর্তী সেভ করা লগইন পূরণ করুন",
+		"description": "Keyboard-shortcut command label shown in chrome://extensions/shortcuts."
+	},
+	"cmdAutofillCycleBack": {
+		"message": "আগের সেভ করা লগইন পূরণ করুন",
+		"description": "Keyboard-shortcut command label shown in chrome://extensions/shortcuts."
 	}
 }

@@ -234,5 +234,13 @@
 	"enterKey": {
 		"message": "Entrée",
 		"description": "Label on the keycap that accepts the inline username completion."
+	},
+	"cmdAutofillCycle": {
+		"message": "Remplir la prochaine connexion enregistrée",
+		"description": "Keyboard-shortcut command label shown in chrome://extensions/shortcuts."
+	},
+	"cmdAutofillCycleBack": {
+		"message": "Remplir la connexion enregistrée précédente",
+		"description": "Keyboard-shortcut command label shown in chrome://extensions/shortcuts."
 	}
 }
