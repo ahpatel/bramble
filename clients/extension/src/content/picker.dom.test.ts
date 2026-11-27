@@ -29,6 +29,9 @@ vi.mock("./lifecycle", () => ({
 
 const { picker } = await import("./picker");
 
+// jsdom has no layout; the shadow keyboard path scrolls its active row into view.
+Element.prototype.scrollIntoView = () => {};
+
 const MATCH = { id: "entry-1", name: "Example", secondary: "user@example.com" };
 const BOX = { x: 40, y: 300, width: 320, height: 32 };
 
@@ -100,20 +103,24 @@ function settle(): Promise<void> {
 	return new Promise((resolve) => setTimeout(resolve, 20));
 }
 
-/** Mount the picker on `field` and play the iframe's side of the handshake: READY on the window,
- * then take the port the content script hands over and ack on it. */
-async function readyIframe(field: HTMLInputElement): Promise<ReadyIframe> {
-	// The host parks the iframe in a CLOSED shadow root, so it cannot be queried for. Catch it
-	// as it is made instead, which is also the only moment its contentWindow can be stubbed.
+/** Mount the picker on `field`, catching the closed-shadow iframe as it is made so its
+ * contentWindow can be stubbed. Returns the window and what the content script posted to it. */
+function mountPickerIframe(field: HTMLInputElement): {
+	iframe: HTMLIFrameElement;
+	uiWindow: Window;
+	posts: unknown[];
+	connectAttempts: unknown[];
+} {
 	const posts: unknown[] = [];
-	let uiPort: MessagePort | null = null;
+	const connectAttempts: unknown[] = [];
 	const uiWindow = {
 		postMessage: (m: unknown, _origin: string, transfer?: MessagePort[]) => {
 			if ((m as { type?: string })?.type !== "UI_CONNECT" || !transfer?.[0]) return;
-			uiPort = transfer[0];
-			openPorts.push(uiPort);
-			uiPort.onmessage = (e) => posts.push(e.data);
-			uiPort.postMessage({ type: "UI_CONNECTED" });
+			connectAttempts.push(m);
+			const port = transfer[0];
+			openPorts.push(port);
+			port.onmessage = (e) => posts.push(e.data);
+			port.postMessage({ type: "UI_CONNECTED" });
 		},
 	} as unknown as Window;
 	let iframe: HTMLIFrameElement | null = null;
@@ -132,6 +139,13 @@ async function readyIframe(field: HTMLInputElement): Promise<ReadyIframe> {
 	picker.showMatches([MATCH], field, {});
 	spy.mockRestore();
 	if (!iframe) throw new Error("no iframe mounted");
+	return { iframe, uiWindow, posts, connectAttempts };
+}
+
+/** Mount the picker on `field` and play the iframe's side of the handshake: READY on the window,
+ * then take the port the content script hands over and ack on it. */
+async function readyIframe(field: HTMLInputElement): Promise<ReadyIframe> {
+	const { uiWindow, posts } = mountPickerIframe(field);
 	window.dispatchEvent(
 		new MessageEvent("message", {
 			data: { type: "AUTOFILL_UI_READY" },
@@ -145,7 +159,7 @@ async function readyIframe(field: HTMLInputElement): Promise<ReadyIframe> {
 		}
 	});
 	posts.length = 0;
-	return { posts, uiPort: uiPort as unknown as MessagePort, uiWindow };
+	return { posts, uiPort: openPorts.at(-1) as unknown as MessagePort, uiWindow };
 }
 
 /** Make the visible-picker check pass in jsdom, which has no layout: the host on screen and
@@ -342,6 +356,25 @@ describe("picker: only the iframe's port can pick", () => {
 		expect(picks).toEqual([]);
 	});
 
+	it("ignores READY from another extension's origin", async () => {
+		document.body.innerHTML = `<form><input id="user" type="email" name="email" /></form>`;
+		const field = document.getElementById("user") as HTMLInputElement;
+		stubRect(field, BOX);
+		const { uiWindow, connectAttempts } = mountPickerIframe(field);
+
+		window.dispatchEvent(
+			new MessageEvent("message", {
+				data: { type: "AUTOFILL_UI_READY" },
+				// Same scheme, not our extension. A bare scheme test would take this origin.
+				origin: "chrome-extension://pppppppppppppppppppppppppppppppp",
+				source: uiWindow,
+			}),
+		);
+		await settle();
+
+		expect(connectAttempts).toHaveLength(0);
+	});
+
 	// Opacity and filters do not inherit, so the host's own computed style never shows an
 	// ancestor's. The DEF CON 33 extension-clickjacking variants hide the picker exactly so.
 	it.each([
@@ -449,13 +482,17 @@ describe("picker: early clicks", () => {
 // Enter belongs to the page's form unless a row is highlighted. Waiting for the iframe to report
 // its highlight raced the user's Enter (it lost in e2e), so the gate follows the keys we sent.
 describe("picker: Enter after an arrow key", () => {
-	async function setup(): Promise<{ field: HTMLInputElement; posts: unknown[] }> {
+	async function setup(): Promise<{
+		field: HTMLInputElement;
+		posts: unknown[];
+		uiPort: MessagePort;
+	}> {
 		document.body.innerHTML = `<form><input id="user" type="email" name="email" /></form>`;
 		const field = document.getElementById("user") as HTMLInputElement;
 		stubRect(field, BOX);
 		field.focus();
-		const { posts } = await readyIframe(field);
-		return { field, posts };
+		const { posts, uiPort } = await readyIframe(field);
+		return { field, posts, uiPort };
 	}
 
 	const key = (k: string) => new KeyboardEvent("keydown", { key: k, cancelable: true });
@@ -482,6 +519,31 @@ describe("picker: Enter after an arrow key", () => {
 		picker.showMatches([MATCH, { ...MATCH, id: "entry-2" }], field);
 
 		expect(picker.handleKey(key("Enter"))).toBe(false);
+	});
+
+	// Ctrl/Cmd+Enter opens the highlighted entry rather than filling. It still acts on a row the
+	// page could be hiding, so it takes the same on-screen gate as the click path.
+	it("refuses Ctrl+Enter while the page has hidden the picker", async () => {
+		const { field, uiPort } = await setup();
+		const opened: string[] = [];
+		picker.onOpenEntry((id) => opened.push(id));
+		uiPort.postMessage({
+			type: "UI_HIGHLIGHT",
+			active: true,
+			entryId: MATCH.id,
+			label: MATCH.name,
+		});
+		await settle();
+		trustHost(field, (el) => (el === hostEl() ? { opacity: "0" } : {}));
+
+		const ctrlEnter = new KeyboardEvent("keydown", {
+			key: "Enter",
+			ctrlKey: true,
+			cancelable: true,
+		});
+		expect(picker.handleKey(ctrlEnter)).toBe(true);
+
+		expect(opened).toEqual([]);
 	});
 });
 
@@ -584,6 +646,45 @@ describe("picker: the shadow fallback", () => {
 		clock += 600;
 
 		mousedown(trustedMousedown(row));
+
+		expect(picks).toEqual([]);
+	});
+
+	// A page can hide the shadow dropdown (COEP forces this renderer), and the keyboard path used
+	// to pick without the click path's gate: ArrowDown, Enter filled from a menu no one could see.
+	const key = (k: string) => new KeyboardEvent("keydown", { key: k, cancelable: true });
+
+	function keyboardSetup(): {
+		field: HTMLInputElement;
+		picks: [string, boolean][];
+		host: HTMLElement;
+	} {
+		const { field, picks } = setup();
+		const { host } = fallBack(field);
+		field.focus();
+		return { field, picks, host };
+	}
+
+	it("takes Enter on a highlighted row", () => {
+		const { field, picks, host } = keyboardSetup();
+		freezeClock();
+		trustHost(field, () => ({}), host);
+		clock += 600;
+
+		expect(picker.handleKey(key("ArrowDown"))).toBe(true);
+		expect(picker.handleKey(key("Enter"))).toBe(true);
+
+		expect(picks).toEqual([[MATCH.id, false]]);
+	});
+
+	it("refuses Enter while the page has made the dropdown invisible", () => {
+		const { field, picks, host } = keyboardSetup();
+		freezeClock();
+		trustHost(field, (el) => (el === host ? { opacity: "0" } : {}), host);
+		clock += 600;
+
+		expect(picker.handleKey(key("ArrowDown"))).toBe(true);
+		expect(picker.handleKey(key("Enter"))).toBe(true);
 
 		expect(picks).toEqual([]);
 	});

@@ -195,12 +195,40 @@
 		"message": "Continua a digitare per restringere l'elenco",
 		"description": "Note at the end of the picker when only the first 50 matches are rendered."
 	},
+	"openEntryDetails": {
+		"message": "Apri in Bramble",
+		"description": "Row action that opens the entry's details in a Bramble window."
+	},
 	"usedHere": {
 		"message": "Usato qui",
 		"description": "Badge on the picker row for the card or login already used on this site. A card carry is per tab; a login carry is per registrable domain."
 	},
-	"openEntryDetails": {
-		"message": "Apri in Bramble",
-		"description": "Row action that opens the entry's details in a Bramble window."
+	"hintLogins": {
+		"message": "Accessi salvati per questo sito",
+		"description": "One-time hint beside the in-field Bramble mark when the site has saved logins."
+	},
+	"hintLocked": {
+		"message": "Bloccato: fai clic per sbloccare e compilare",
+		"description": "One-time hint beside the in-field Bramble mark while the vault is locked."
+	},
+	"hintCards": {
+		"message": "Carte salvate per il pagamento",
+		"description": "One-time hint beside the in-field Bramble mark on a payment form."
+	},
+	"hintOtp": {
+		"message": "Codici monouso salvati",
+		"description": "One-time hint beside the in-field Bramble mark on a one-time-code field."
+	},
+	"hintGeneratedPassword": {
+		"message": "Una password forte è pronta",
+		"description": "One-time hint beside the in-field Bramble mark on a signup password field."
+	},
+	"hintAlias": {
+		"message": "Crea un alias email",
+		"description": "One-time hint beside the in-field Bramble mark on a signup email field."
+	},
+	"hudFillRefused": {
+		"message": "Impossibile compilare",
+		"description": "HUD shown when a keyboard pick cannot fill, such as when the vault is locked or the site no longer matches."
 	}
 }

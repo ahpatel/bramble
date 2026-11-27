@@ -18,9 +18,11 @@ import type { RelayedAnchor, RelayRect } from "./frame-relay";
 import { hostOffset } from "./host-offset";
 import { isLegible } from "./legibility";
 import { onTeardown } from "./lifecycle";
-const AUTOFILL_UI_URL = api.runtime.getURL("autofill-ui.html");
-import { MENU_COLLAPSE_MS, MENU_FADE_MS, flipsAbove, maxMenuHeight, relayWidth } from "./placement";
+import { MARK_BUTTON, MARK_INSET } from "./mark";
+import { type MenuCollapse, startMenuCollapse } from "./menu-collapse";
+import { flipsAbove, maxMenuHeight, relayWidth } from "./placement";
 
+const AUTOFILL_UI_URL = api.runtime.getURL("autofill-ui.html");
 const MAX_HEIGHT = 400;
 type Hosted = {
 	relayId: string;
@@ -33,6 +35,7 @@ type Hosted = {
 
 let hosted: Hosted | null = null;
 let watchdog: number | null = null;
+let relayExit: MenuCollapse | null = null;
 
 /**
  * A relayed rect is in this frame's VIEWPORT coordinates, but the host is
@@ -77,8 +80,18 @@ function stopWatchdog(): void {
 	}
 }
 
+/** Cancel a collapse-to-mark exit and restore the host's normal transform. */
+function cancelRelayExit(): void {
+	if (relayExit) {
+		relayExit.cancel();
+		relayExit = null;
+	}
+	if (hosted) hosted.host.style.pointerEvents = "auto";
+}
+
 /** Drop the hosted picker. Called on withdrawal, teardown, or a failed trust check. */
 export function destroyRelayHost(): void {
+	cancelRelayExit();
 	stopWatchdog();
 	if (hosted) {
 		hosted.host.remove();
@@ -105,10 +118,14 @@ function startWatchdog(): void {
 
 /** Create or re-park the hosted picker for a descendant's relayed anchor. */
 export function showRelayHost(anchor: RelayedAnchor): void {
+	if (!AUTOFILL_UI_URL) return;
 	if (hosted && hosted.relayId !== anchor.relayId) destroyRelayHost();
 	if (hosted) {
+		// A new query during the 240ms exit (the user re-opened the field) takes the host back.
+		cancelRelayExit();
 		hosted.rect = anchor.rect;
 		position(hosted);
+		startWatchdog();
 		return;
 	}
 	const host = document.createElement("div");
@@ -141,9 +158,40 @@ export function hostedFrameForTest(): HTMLIFrameElement | null {
 	return hosted?.frame ?? null;
 }
 
-/** Withdraw the host for `relayId`, ignoring a stale id from an already-replaced relay. */
-export function closeRelayHost(relayId: string): void {
-	if (hosted?.relayId === relayId) destroyRelayHost();
+/** Withdraw the host for `relayId`, ignoring a stale id from an already-replaced relay.
+ *  `collapse` is a pick: shrink the card into the field's in-field mark before destroying it.
+ *  A plain dismissal still closes instantly. */
+export function closeRelayHost(relayId: string, collapse = false): void {
+	if (hosted?.relayId !== relayId) return;
+	const h = hosted;
+	if (!collapse) {
+		destroyRelayHost();
+		return;
+	}
+	// The watchdog polices a host the user can see; a pick is the field being used, not held,
+	// and the exit owns the host until it finishes.
+	stopWatchdog();
+	cancelRelayExit();
+	const exit = startMenuCollapse(h.host, markOrigin(h.rect), () => {
+		relayExit = null;
+		destroyRelayHost();
+	});
+	if (!exit) {
+		destroyRelayHost();
+		return;
+	}
+	relayExit = exit;
+}
+
+/** The point the relayed menu collapses into: the in-field mark of the field this relay names.
+ *  The mark lives in the field's frame, so its position is derived from the relayed rect. */
+function markOrigin(rect: RelayRect): { x: number; y: number } {
+	return {
+		x: rect.rtl
+			? rect.x + MARK_INSET + MARK_BUTTON / 2
+			: rect.x + rect.width - MARK_INSET - MARK_BUTTON / 2,
+		y: rect.y + rect.height / 2,
+	};
 }
 
 // The only message this frame accepts from the UI is its height. It must come from
