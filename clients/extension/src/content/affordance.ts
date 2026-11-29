@@ -1,28 +1,23 @@
-// The in-field Bramble mark, username completion, one-time hint and pick chip, in one closed
+// The in-field Bramble mark, one-time hint and pick chip, in one closed
 // shadow root pinned to the field. The mark opens the list; it never fills.
 
 import { anchorIsLive } from "./detection";
 import { hostOffset } from "./host-offset";
 import { t } from "./i18n";
-import { hostIsTrustworthy } from "./legibility";
 import { onTeardown } from "./lifecycle";
 import { MARK_BUTTON, MARK_INSET } from "./mark";
-import { fieldInkIsVisible, parseColor } from "./skin";
 
 let host: HTMLElement | null = null;
 let root: ShadowRoot | null = null;
 let markEl: HTMLButtonElement | null = null;
 let countEl: HTMLElement | null = null;
-let ghostEl: HTMLElement | null = null;
 let pickEl: HTMLElement | null = null;
 let pickChipEl: HTMLElement | null = null;
 let pickNumEl: HTMLElement | null = null;
 let pickNameEl: HTMLElement | null = null;
 let liveEl: HTMLElement | null = null;
-let textMirror: HTMLSpanElement | null = null;
 let hintEl: HTMLElement | null = null;
 let hintTextEl: HTMLElement | null = null;
-let enterKeyEl: HTMLElement | null = null;
 
 let field: HTMLInputElement | null = null;
 let visible = false;
@@ -30,8 +25,6 @@ let markAllowed = true;
 let raf: number | null = null;
 let lastTrackFrame = 0;
 let trackingSuspended = false;
-let lastRect: DOMRect | null = null;
-let previewStyle: { field: HTMLInputElement; cs: CSSStyleDeclaration; at: number } | null = null;
 let pickAnim: Animation | null = null;
 let pickTimer: ReturnType<typeof setTimeout> | null = null;
 let hintTimer: ReturnType<typeof setTimeout> | null = null;
@@ -164,40 +157,6 @@ const STYLE = `
 		font-variant-numeric: tabular-nums;
 	}
 	.count:empty { display: none; }
-	.ghost {
-		position: absolute;
-		top: 50%;
-		transform: translateY(-50%);
-		white-space: pre;
-		pointer-events: none;
-		opacity: 0.38;
-		overflow: hidden;
-		text-overflow: clip;
-		max-width: calc(100% - 88px);
-		display: none;
-	}
-	.ghost.show { display: block; }
-	/* The key that accepts the completion. Shown only while the ghost is, so the field never
-	   carries a keyboard hint with nothing to accept. Tab is deliberately not this key: it keeps
-	   its native focus move. */
-	.enter-key {
-		position: absolute;
-		inset-inline-end: calc(var(--mark-inset, 8px) + 32px);
-		top: 50%;
-		transform: translateY(-50%);
-		display: none;
-		padding: 2px 4px;
-		border: 1px solid color-mix(in oklab, currentColor 22%, transparent);
-		border-radius: 4px;
-		background: color-mix(in oklab, currentColor 7%, transparent);
-		color: var(--mark-ink, #4b5563);
-		font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-		font-size: 9px;
-		font-weight: 600;
-		line-height: 1;
-		pointer-events: none;
-	}
-	.enter-key.show { display: block; }
 	/* The entry name extends out of the mark, holds, then scrolls back into it. It sits to the
 	   left of the berry, inside the field's inline end, not in a tooltip under the input. */
 	.pick {
@@ -279,16 +238,6 @@ const STYLE = `
 		overflow: hidden;
 		overflow-wrap: anywhere;
 	}
-	/* The measuring mirror lives inside this closed root: it borrows the field's font metrics,
-	   but the page cannot read the suggested username out of its own DOM. */
-	.measure {
-		position: absolute;
-		top: 0;
-		left: 0;
-		visibility: hidden;
-		white-space: pre;
-		pointer-events: none;
-	}
 	@keyframes tp-mark-in { from { opacity: 0; transform: translateY(-50%) scale(0.86); } }
 	@keyframes tp-hint-in { from { opacity: 0; transform: translateY(-3px); } }
 	@media (prefers-reduced-motion: reduce) {
@@ -319,9 +268,6 @@ function ensureHost(): ShadowRoot | null {
 	shadow.innerHTML = `<style>${STYLE}</style>
 		<div class="wrap">
 			<button class="mark" type="button" tabindex="-1">${BERRY_SVG}<span class="count" aria-hidden="true"></span></button>
-			<span class="ghost" aria-hidden="true"></span>
-			<span class="enter-key" aria-hidden="true"></span>
-			<span class="measure" aria-hidden="true"></span>
 			<span class="pick" aria-hidden="true"><span class="pick-chip"><span class="pick-n"></span><span class="pick-name"></span></span></span>
 			<span class="live" role="status" aria-live="polite" aria-atomic="true"></span>
 			<div class="hint" aria-hidden="true">${BERRY_SVG}<span class="hint-text"></span></div>
@@ -332,7 +278,6 @@ function ensureHost(): ShadowRoot | null {
 	markEl = shadow.querySelector<HTMLButtonElement>(".mark");
 	markEl?.setAttribute("aria-label", t("autofillOpenMenu"));
 	countEl = shadow.querySelector<HTMLElement>(".count");
-	ghostEl = shadow.querySelector<HTMLElement>(".ghost");
 	pickEl = shadow.querySelector<HTMLElement>(".pick");
 	pickChipEl = shadow.querySelector<HTMLElement>(".pick-chip");
 	pickNumEl = shadow.querySelector<HTMLElement>(".pick-n");
@@ -340,9 +285,6 @@ function ensureHost(): ShadowRoot | null {
 	liveEl = shadow.querySelector<HTMLElement>(".live");
 	hintEl = shadow.querySelector<HTMLElement>(".hint");
 	hintTextEl = shadow.querySelector<HTMLElement>(".hint-text");
-	enterKeyEl = shadow.querySelector<HTMLElement>(".enter-key");
-	textMirror = shadow.querySelector<HTMLSpanElement>(".measure");
-	if (enterKeyEl) enterKeyEl.textContent = t("enterKey");
 	el.style.setProperty("--mark-inset", `${MARK_INSET}px`);
 
 	// preventDefault on pointerdown keeps focus where it is; focusing the field explicitly is what
@@ -366,22 +308,18 @@ function ensureHost(): ShadowRoot | null {
 function destroyHost(): void {
 	clearPick();
 	restoreFieldAria();
-	textMirror?.remove();
 	if (host) host.remove();
 	host = null;
 	root = null;
 	markEl = null;
 	countEl = null;
-	ghostEl = null;
 	pickEl = null;
 	pickChipEl = null;
 	pickNumEl = null;
 	pickNameEl = null;
 	liveEl = null;
-	textMirror = null;
 	hintEl = null;
 	hintTextEl = null;
-	enterKeyEl = null;
 }
 
 /** Write the host's position from the field's box. Returns false when the field is gone. */
@@ -394,7 +332,6 @@ const TRACK_FRAME_MS = 30;
 function position(rectOverride?: DOMRect, liveKnown = false): boolean {
 	if (!field || !host) return false;
 	const rect = rectOverride ?? field.getBoundingClientRect();
-	lastRect = rect;
 	// `anchorIsLive` reads computed visibility and client rects; the field's *position* must be
 	// followed every frame, but its liveness does not. Check it at ~7Hz, like the picker's hit test.
 	// When the picker's tracker supplies the rect it has already done the live check.
@@ -507,21 +444,12 @@ function clearHint(): void {
 	hintEl?.classList.remove("show");
 }
 
-function clearGhost(): void {
-	ghostEl?.classList.remove("show");
-	if (ghostEl) ghostEl.textContent = "";
-	enterKeyEl?.classList.remove("show");
-}
-
 function hide(): void {
 	stopTracking();
 	visible = false;
 	if (host) host.style.display = "none";
 	if (field) restoreFieldAria(field);
 	field = null;
-	lastRect = null;
-	previewStyle = null;
-	clearGhost();
 	clearPick();
 	clearHint();
 	setCount(0);
@@ -645,7 +573,6 @@ function attach(next: HTMLInputElement): boolean {
 	if (changed) {
 		lastLiveCheck = Number.NaN;
 		liveField = true;
-		clearGhost();
 		clearPick();
 		clearHint();
 	}
@@ -698,78 +625,6 @@ function showHint(text: string): void {
 		hintEl?.classList.remove("show");
 	}, 5000);
 	hintShownCb?.();
-}
-
-/** The username completion: `remainder` is the part the user has not typed. Returns true only
- *  when the ghost was actually drawn: the caller keeps its Enter state only then, so a completion
- *  the user cannot see cannot be accepted. */
-function preview(next: HTMLInputElement, remainder: string): boolean {
-	if (!visible || !host || !ghostEl || next !== field || !remainder) {
-		clearGhost();
-		return false;
-	}
-	try {
-		// One `getComputedStyle` per field per second, not one per keystroke: the font, ink and
-		// direction a completion borrows do not change between keystrokes, and this call can force
-		// style resolution on a busy page. The tracker already has the rect from this frame.
-		const now = performance.now();
-		const cs =
-			previewStyle && previewStyle.field === next && now - previewStyle.at < 1000
-				? previewStyle.cs
-				: getComputedStyle(next);
-		previewStyle = { field: next, cs, at: now };
-		// Right-to-left fields place the caret at the other end; a left-anchored completion would
-		// land in the wrong place, so leave it out rather than paint something misleading.
-		if (cs.direction === "rtl") {
-			clearGhost();
-			return false;
-		}
-		const rect = lastRect ?? next.getBoundingClientRect();
-		const paddingLeft = Number.parseFloat(cs.paddingLeft) || 0;
-		const borderLeft = Number.parseFloat(cs.borderLeftWidth) || 0;
-		const left = Math.max(
-			0,
-			borderLeft + paddingLeft + textWidth(next.value, cs) - next.scrollLeft,
-		);
-		const width = textWidth(remainder, cs);
-		// Leave room for the mark and the Enter keycap at the inline end; a completion clipped in the
-		// middle of an address is worse than no completion.
-		if (left + width > rect.width - 88) {
-			clearGhost();
-			return false;
-		}
-		ghostEl.style.left = `${left}px`;
-		ghostEl.style.fontFamily = cs.fontFamily;
-		ghostEl.style.fontSize = cs.fontSize;
-		ghostEl.style.fontWeight = cs.fontWeight;
-		ghostEl.style.fontStyle = cs.fontStyle;
-		ghostEl.style.letterSpacing = cs.letterSpacing;
-		ghostEl.style.color = cs.color;
-		ghostEl.textContent = remainder;
-		ghostEl.classList.add("show");
-		// The keycap says "Enter accepts the completion", so it is up only while the ghost is:
-		// a fully typed username has nothing to accept and keeps Enter as the form's submit.
-		enterKeyEl?.classList.add("show");
-		return true;
-	} catch {
-		clearGhost();
-		return false;
-	}
-}
-
-/** Width of `text` in the field's own font. The mirror span lives inside the closed shadow root:
- *  it borrows the page's font metrics, but the page cannot read the suggested username out of its
- *  own DOM. One span is reused, so a keystroke does not append and remove nodes. */
-function textWidth(text: string, cs: CSSStyleDeclaration): number {
-	const mirror = textMirror;
-	if (!mirror) return 0;
-	mirror.textContent = text;
-	mirror.style.fontFamily = cs.fontFamily;
-	mirror.style.fontSize = cs.fontSize;
-	mirror.style.fontWeight = cs.fontWeight;
-	mirror.style.fontStyle = cs.fontStyle;
-	mirror.style.letterSpacing = cs.letterSpacing;
-	return mirror.getBoundingClientRect().width;
 }
 
 /**
@@ -839,46 +694,11 @@ function flash(
 	}, total + 60);
 }
 
-/** Whether the mark is actually painted where the user can see it. The Enter completion uses
- *  this as its trust gate: a page that hides, fades, covers, moves or camouflages the mark
- *  cannot turn a stray Enter into even a username completion. Everything but the two mark-specific
- *  checks is the shared page-side rule (legibility.ts), with the mark's own size floor and the
- *  button's rect: the host is pointer-events: none except for the button, so the hit test has to
- *  run where the button is. */
-function markTrustworthy(): boolean {
-	if (!visible || !markAllowed || !host || !markEl?.isConnected || !field) return false;
-	const rect = markEl.getBoundingClientRect();
-	// The mark's centre must still be on its field: a page that moves the host elsewhere has not
-	// drawn a confirmation for this field, whatever the button's own box says.
-	const cx = rect.left + rect.width / 2;
-	const cy = rect.top + rect.height / 2;
-	const fieldRect = field.getBoundingClientRect();
-	if (cx < fieldRect.left || cx > fieldRect.right || cy < fieldRect.top || cy > fieldRect.bottom) {
-		return false;
-	}
-	// A page can set --mark-ink on the host. A transparent or camouflaged mark is not a
-	// confirmation, even though the button is still hit-testable. The mark's own inline colour
-	// wins when present; jsdom does not resolve the shadow stylesheet's var() in
-	// getComputedStyle, so fall back to the host's inline value there.
-	const computedInk = getComputedStyle(markEl).color;
-	const inlineInk = markEl.style.color;
-	const ink = parseColor(inlineInk)
-		? inlineInk
-		: parseColor(computedInk)
-			? computedInk
-			: host.style.getPropertyValue("--mark-ink") || "#4b5563";
-	if (!fieldInkIsVisible(field, ink)) return false;
-	return hostIsTrustworthy(host, { minWidth: 16, minHeight: 16, rect, strictHit: true });
-}
-
-/** Shortcut-only mode: no mark, no ghost, but the pick chip still reports a fill. */
+/** Shortcut-only mode: no mark, but the pick chip still reports a fill. */
 function setMarkAllowed(allowed: boolean): void {
 	markAllowed = allowed;
 	host?.classList.toggle("no-mark", !allowed);
-	if (!allowed) {
-		clearGhost();
-		if (visible) hide();
-	}
+	if (!allowed && visible) hide();
 }
 
 onTeardown(() => {
@@ -890,12 +710,9 @@ onTeardown(() => {
 export const affordance = {
 	show,
 	hide,
-	preview,
-	clearPreview: clearGhost,
 	dismissPick: clearPick,
 	flash,
 	setMarkAllowed,
-	markTrustworthy,
 	dismissHint: clearHint,
 	/** Reflect the menu's open state on the field for screen readers. */
 	setExpanded,

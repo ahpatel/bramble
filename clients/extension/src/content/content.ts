@@ -116,12 +116,6 @@ function isAutofillDensity(value: unknown): value is AutofillDensity {
 // `autofillHintShown` keeps an in-flight query from setting the hint due again after the ack.
 let autofillHintDue = false;
 let autofillHintShown = false;
-// The username completion currently painted, so Enter knows what it is accepting.
-let inlineSuggestion: {
-	field: HTMLInputElement;
-	/** The login's full username, so Enter can complete the field without a round trip. */
-	username: string;
-} | null = null;
 // Set when the user explicitly closes the popover; suppresses redisplay from
 // re-queries until they re-engage (focus, type, or mousedown on a field).
 let silenceAutoOpen = false;
@@ -423,7 +417,6 @@ function handleRelayedKey(e: KeyboardEvent): boolean {
 
 function showLockedFor(field: HTMLInputElement): void {
 	const skin = skinFor(field);
-	affordance.clearPreview();
 	const where = placement(field);
 	if (where === "none") {
 		removePicker();
@@ -738,9 +731,9 @@ function filterLoginsByQuery(logins: MatchSummary[], query: string): MatchSummar
 // the user has typed anything themselves; only a genuine keystroke should narrow the list.
 const typedUsernameQuery = new WeakMap<HTMLInputElement, string>();
 
-// One keystroke asks for the visible list three times (the mark's count, the completion, the
-// menu). The answer depends only on the field, the typed query and the cached result, so keep the
-// last one. A query change or a new result invalidates it by identity.
+// One keystroke asks for the visible list twice (the mark's count and the menu). The answer
+// depends only on the field, the typed query and the cached result, so keep the last one. A query
+// change or a new result invalidates it by identity.
 let visibleCache: {
 	field: HTMLInputElement;
 	query: string;
@@ -893,9 +886,6 @@ function selectMatch(
 	// (shortcut mode, focus mode's hidden mark, a relayed picker) it closes instantly.
 	picker.dismissTo(affordance.markRect());
 	dropRelayed(true);
-	// The field is about to be filled; an inline completion from before the pick must not survive
-	// to overwrite it on the next Enter.
-	clearInlineSuggestion();
 	return safeRequest<AutofillSelectResponse>({
 		type: "AUTOFILL_SELECT",
 		payload: { entryId, isAuto, otpOnly },
@@ -1248,67 +1238,6 @@ function updateAffordance(field: HTMLInputElement): void {
 }
 
 /**
- * Paint the best match's username as ghost text after what the user has typed. A completion needs
- * a real keystroke: an empty or page-prefilled field gets none, so Enter stays the form's submit.
- *
- * Username field only, never a password: a completion there would reveal a password's length and
- * characters. The preview, and the mirror that measures it, live in the affordance's closed shadow
- * root, so the page cannot read the account it is suggesting.
- */
-function updateInlinePreview(field: HTMLInputElement | null): void {
-	if (
-		autofillDisabled ||
-		autofillTrigger !== "icon" ||
-		!field ||
-		!cachedResult ||
-		cachedResult.locked
-	) {
-		clearInlineSuggestion();
-		return;
-	}
-	const username = getPageFields().login.username;
-	if (field !== username || isCreationField(field) || deepActiveElement() !== field) {
-		clearInlineSuggestion();
-		return;
-	}
-	// A completion needs at least one character the user actually typed: a page that focuses its
-	// own field on load must not get an Enter-to-fill affordance it can put under a stray keypress.
-	if (!typedUsernameQuery.get(field)) {
-		clearInlineSuggestion();
-		return;
-	}
-	// Only at the end of what was typed: a completion in the middle of a value would move the
-	// caret and overwrite text the user meant to edit.
-	if (field.selectionStart !== null && field.selectionStart !== field.value.length) {
-		clearInlineSuggestion();
-		return;
-	}
-	const typed = field.value;
-	const rows = loginRows(field, cachedResult.logins).matches;
-	const best = rows.find(
-		(m) =>
-			m.secondary.length > typed.length &&
-			m.secondary.toLowerCase().startsWith(typed.toLowerCase()),
-	);
-	if (!best) {
-		clearInlineSuggestion();
-		return;
-	}
-	// Only remember a suggestion the ghost actually painted. A field that is RTL, too narrow for
-	// the remainder, or whose mark is hidden must not accept Enter for something never shown.
-	if (!affordance.preview(field, best.secondary.slice(typed.length))) {
-		clearInlineSuggestion();
-		return;
-	}
-	inlineSuggestion = { field, username: best.secondary };
-}
-
-function clearInlineSuggestion(): void {
-	inlineSuggestion = null;
-	affordance.clearPreview();
-}
-
-/**
  * Fill `entryId` into `field` and show the entry name as the mark's extension. A refused fill
  * (locked, origin no longer authorized) must not leave the keypress looking like it did nothing.
  */
@@ -1331,45 +1260,6 @@ function entryName(id: string): string | undefined {
 	return all.find((match) => match.id === id)?.name;
 }
 
-/**
- * Accept the completion with Enter: the field takes the username the ghost was showing, and
- * nothing else.
- *
- * Enter never fetches a password. `markTrustworthy` below is a page-side check, and a page-side
- * check cannot vouch for what the user actually sees: `elementFromPoint` skips an overlay with
- * `pointer-events: none`, so an opaque overlay over the field passes while the completion beneath
- * it is invisible. The username is the one value the user was already typing toward, so taking it
- * is capped damage; the password stays behind a pick in the menu or the browser command, both of
- * which are gestures the page cannot synthesize.
- *
- * A completion is only offered after the user has typed at least one character, so a page that
- * focuses its own field on load cannot turn a stray Enter into a fill. A page-prefilled value (or a
- * browser autofill) must not turn the submit key into a Bramble completion either. Tab is
- * deliberately not involved; it keeps its native focus move.
- */
-function acceptInlineSuggestion(): boolean {
-	if (autofillTrigger !== "icon" || !inlineSuggestion) return false;
-	const { field, username } = inlineSuggestion;
-	if (deepActiveElement() !== field || !field.isConnected) return false;
-	// The ghost completes the user's own text; it is never an empty-field fill.
-	if (!typedUsernameQuery.get(field)) return false;
-	// The mark is the visible confirmation; a page that hid, faded or covered it must not turn a
-	// stray Enter into a completion it never saw.
-	if (!affordance.markTrustworthy()) {
-		clearInlineSuggestion();
-		return false;
-	}
-	fillTextField(field, username);
-	// Identifier-first pages (Google, Yahoo) have no visible password on this step: let Enter
-	// submit so the page advances, and the next step's mark offers the password. With a password
-	// field on screen the completion is the whole action for now; a second Enter submits, as the
-	// form's own submit was never taken away.
-	const password = getPageFields().login.password;
-	const identifierFirst = !password || !isRendered(password);
-	clearInlineSuggestion();
-	return !identifierFirst;
-}
-
 /** Apply the click-behaviour mode. Never opens a panel by itself; the caller decides what the
  *  change should show on the field already in front of the user. */
 function applyAutofillTrigger(trigger: AutofillTrigger): void {
@@ -1382,13 +1272,10 @@ function applyAutofillTrigger(trigger: AutofillTrigger): void {
 	if (trigger !== "focus") removePicker();
 	if (trigger === "shortcut") {
 		affordance.hide();
-		clearInlineSuggestion();
 		return;
 	}
 	const focused = focusedCandidate();
 	if (focused) updateAffordance(focused);
-	if (trigger === "icon") updateInlinePreview(focused);
-	else clearInlineSuggestion();
 }
 
 /**
@@ -1404,9 +1291,9 @@ async function fillChosenLogin(entryId: string): Promise<boolean> {
 	return selectMatch(entryId, false, false, into, documentIsVisible);
 }
 
-/** Apply a row density. Only an already-open menu needs to change: the mark and completion do
- *  not depend on it, and opening one for a merely focused field would turn a settings sync into
- *  an unasked-for menu (the mark then read the next click as "close"). */
+/** Apply a row density. Only an already-open menu needs to change: the mark does not depend on
+ *  it, and opening one for a merely focused field would turn a settings sync into an unasked-for
+ *  menu (the mark then read the next click as "close"). */
 function applyAutofillDensity(density: AutofillDensity): void {
 	if (autofillDensity === density) return;
 	autofillDensity = density;
@@ -1487,7 +1374,6 @@ function handleResult(result: QueryResult | undefined): void {
 	if (autofillTrigger !== "focus" && !pending) {
 		if (autofillTrigger === "icon") {
 			updateAffordance(target);
-			updateInlinePreview(target);
 		}
 		return;
 	}
@@ -1526,7 +1412,6 @@ function applyAutofillEnabled(enabled: boolean): void {
 		pendingUnlockField = null;
 		removePicker();
 		affordance.hide();
-		clearInlineSuggestion();
 		return;
 	}
 	queryAutofill();
@@ -1565,11 +1450,10 @@ function showFor(field: HTMLInputElement, opts?: { explicit?: boolean }): void {
 	}
 	if (!opts?.explicit) {
 		if (silenceAutoOpen) return;
-		// Quiet modes: the mark and the completion are the whole interface. They update on every
-		// focus and keystroke; only a click on the mark reaches the panel.
+		// Quiet modes: the mark is the whole interface. It updates on every focus and keystroke;
+		// only a click on the mark reaches the panel.
 		if (autofillTrigger !== "focus") {
 			updateAffordance(field);
-			updateInlinePreview(field);
 			// An explicitly opened menu stays live. Typing narrows it exactly as it does in focus
 			// mode; without this the quiet mode's menu sat frozen on the pre-typing match set.
 			if (pickerIsOpen() && anchorField() === field) openPickerFor(field);
@@ -1626,8 +1510,8 @@ function openPickerFor(field: HTMLInputElement): void {
 		return;
 	}
 	// The list is filtered by the typed query, so a single login that matches the prefix stays
-	// visible (with its completion) and one that does not is removed by showLoginPicker. The old
-	// unconditional "get out of the way" removed the menu before the filter could be seen.
+	// visible and one that does not is removed by showLoginPicker. The old unconditional "get out
+	// of the way" removed the menu before the filter could be seen.
 	showLoginPicker(field, cachedResult.logins);
 }
 
@@ -1972,16 +1856,6 @@ document.addEventListener(
 				return;
 			}
 		}
-		// When the menu does not take Enter (it is closed, or open with no highlighted row), it
-		// takes the visible inline completion: the username the ghost was showing, and only that
-		// (see acceptInlineSuggestion for why Enter never fetches a password). This is the quiet
-		// mode's keyboard path; a pre-filled field still submits, because the completion is gated
-		// on real typing.
-		const plainKey = !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey;
-		if (plainKey && e.key === "Enter" && acceptInlineSuggestion()) {
-			e.preventDefault();
-			return;
-		}
 		onPasswordEnter(e.key, composedTarget(e));
 	},
 	true,
@@ -2103,7 +1977,6 @@ try {
 				// Lock only matters when a picker is open: swap to the "Vault locked" row on the focused
 				// field (or keep the strong-password suggestion, which needs no vault), or hide stale
 				// matches when focus has left. A fresh lock invalidates any pending unlock.
-				clearInlineSuggestion();
 				if (pickerIsOpen()) {
 					if (focused) showLockedPicker(focused, cachedResult?.hasPotentialMatch ?? false);
 					else removePicker();
@@ -2128,7 +2001,6 @@ try {
 					if (autofillTrigger === "focus" || explicit) reshowField = field;
 					else {
 						updateAffordance(field);
-						updateInlinePreview(field);
 					}
 					queryAutofill();
 				}
@@ -2204,7 +2076,6 @@ function bootstrap(): void {
 				const next = (e as FocusEvent).relatedTarget;
 				if (!next || !isPickerInteractionTarget(next)) {
 					affordance.hide();
-					clearInlineSuggestion();
 				}
 			}
 			const anchor = anchorField();
@@ -2257,7 +2128,6 @@ function bootstrap(): void {
 					removePicker();
 					if (autofillTrigger === "icon") {
 						updateAffordance(target);
-						updateInlinePreview(target);
 					}
 					return;
 				}
@@ -2313,7 +2183,6 @@ function bootstrap(): void {
 				silenceAutoOpen = true;
 				picker.remove();
 				affordance.hide();
-				clearInlineSuggestion();
 				return;
 			}
 			// A relayed picker has no host in this document, so a click anywhere here
@@ -2323,7 +2192,6 @@ function bootstrap(): void {
 				silenceAutoOpen = true;
 				dropRelayed();
 				affordance.hide();
-				clearInlineSuggestion();
 				return;
 			}
 			// Picker closed: a mousedown on a candidate field is re-engagement.
@@ -2336,7 +2204,6 @@ function bootstrap(): void {
 			// A click on the page at large is the user leaving the form. The mark has no anchor
 			// once the field is no longer in play.
 			affordance.hide();
-			clearInlineSuggestion();
 		},
 		true,
 	);
@@ -2367,7 +2234,6 @@ function bootstrap(): void {
 			if (next instanceof Node && (visible.contains(next) || affordance.ownsNode(next))) return;
 			if (deepActiveElement() === visible) return;
 			affordance.hide();
-			clearInlineSuggestion();
 		},
 		true,
 	);
@@ -2392,19 +2258,6 @@ function bootstrap(): void {
 		true,
 	);
 
-	// The completion follows the caret. `selectionchange` covers arrow keys and a click inside the
-	// field, which no `input` event reports. Throttled to one frame: it fires for every selection
-	// in the document, and only the username field matters here.
-	let previewRaf = 0;
-	document.addEventListener("selectionchange", () => {
-		if (previewRaf) return;
-		previewRaf = requestAnimationFrame(() => {
-			previewRaf = 0;
-			const field = getPageFields().login.username;
-			if (field && deepActiveElement() === field) updateInlinePreview(field);
-		});
-	});
-
 	window.addEventListener("scroll", () => repositionPicker(), true);
 	window.addEventListener("resize", () => repositionPicker(), true);
 	window.addEventListener(
@@ -2416,7 +2269,6 @@ function bootstrap(): void {
 			// from before the trip.
 			removePicker();
 			affordance.hide();
-			clearInlineSuggestion();
 		},
 		true,
 	);
@@ -2425,7 +2277,6 @@ function bootstrap(): void {
 			cancelOperations();
 			cachedResult = null;
 			affordance.hide();
-			clearInlineSuggestion();
 			queryAutofill();
 		}
 	});
@@ -2433,7 +2284,6 @@ function bootstrap(): void {
 		if (document.visibilityState !== "visible") {
 			cancelOperations();
 			affordance.hide();
-			clearInlineSuggestion();
 			return;
 		}
 		// Catch up on whatever the page rebuilt while it was hidden.

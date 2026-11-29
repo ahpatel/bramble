@@ -469,11 +469,9 @@ msgstr "A server you're connected to with ssh -A wants to see and use your keys 
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid ""
-"A small Bramble mark appears in the field. Click it to see saved logins, or "
-"type a username to see it completed."
+"A small Bramble mark appears in the field. Click it to see saved logins."
 msgstr ""
-"A small Bramble mark appears in the field. Click it to see saved logins, or "
-"type a username to see it completed."
+"A small Bramble mark appears in the field. Click it to see saved logins."
 
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 msgid "A token is at least 16 letters, digits, dashes or underscores"

@@ -8,8 +8,8 @@ import {
 	waitOutPickerClickGuard,
 } from "./helpers";
 
-// The quiet default: a mark in the field, a username completion while typing, and a compact menu
-// only when the mark is clicked. The mark and completion live in a closed shadow root, so the
+// The quiet default: a mark in the field and a compact menu only when the mark is clicked. The
+// mark lives in a closed shadow root, so the
 // assertions here are about what the user can do (Enter completes, the click opens the panel) and
 // about the frame's own skin, not about reading the shadow's text.
 
@@ -221,7 +221,7 @@ async function cycle(context: import("@playwright/test").BrowserContext) {
 	});
 }
 
-test("quiet mode: Enter completes the username, Tab keeps its native focus move, and the menu borrows the field's skin", async ({
+test("quiet mode: Tab keeps its native focus move, and the menu borrows the field's skin", async ({
 	context,
 	extensionId,
 }) => {
@@ -272,14 +272,6 @@ test("quiet mode: Enter completes the username, Tab keeps its native focus move,
 	await expect(page.locator("#user")).toHaveValue("ali");
 	await expect(page.locator("#pass")).toHaveValue("");
 
-	// Enter takes the completion instead: the username the ghost was showing, and only that.
-	// The password comes from the menu or the shortcut, never from the submit key.
-	await page.locator("#user").focus();
-	await page.keyboard.press("Enter");
-	await expect(page.locator("#user")).toHaveValue("alice@example.com");
-	await expect(page.locator("#pass")).toHaveValue("");
-	await expect(page).toHaveURL("https://example.com/");
-
 	// Clear it and open the menu with the mark.
 	await page.locator("#user").fill("");
 	await clickMark(page);
@@ -307,36 +299,6 @@ test("quiet mode: Enter completes the username, Tab keeps its native focus move,
 	await frame.locator("[data-entry-id]").click();
 	await expect(page.locator("#user")).toHaveValue("alice@example.com");
 	await expect(page.locator("#pass")).toHaveValue("s3cr3t-pw-01");
-});
-
-test("Enter completes the username with the menu closed", async ({ context, extensionId }) => {
-	const popup = await context.newPage();
-	await createVault(popup, extensionId);
-	await openPopup(popup, extensionId);
-	await seedExampleLogin(popup);
-	await setTrigger(popup, "icon");
-
-	const page = await context.newPage();
-	await serve(page, SQUARE_LOGIN);
-	await page.goto("https://example.com/");
-	await page.locator("#user").click();
-	// Quiet mode: typing draws the ghost completion, not a panel. The warmed iframe exists, so
-	// assert its host stays hidden rather than that no frame exists.
-	await expect
-		.poll(() =>
-			page.evaluate(
-				() => document.querySelector<HTMLElement>('div[id^="tp-"]')?.style.display ?? "gone",
-			),
-		)
-		.toBe("none");
-	await page.locator("#user").fill("ali");
-	await page.keyboard.press("Enter");
-
-	// Enter completes the username and keeps the page where it is; the password comes from the
-	// menu or the shortcut. A second Enter would submit, as it always did.
-	await expect(page.locator("#user")).toHaveValue("alice@example.com");
-	await expect(page.locator("#pass")).toHaveValue("");
-	await expect(page).toHaveURL("https://example.com/");
 });
 
 test("a fully typed username keeps Enter as the form's submit", async ({
@@ -397,7 +359,7 @@ test("Enter on an empty field submits without filling", async ({ context, extens
 	await serve(page, GUARDED_LOGIN);
 	await page.goto("https://example.com/");
 	await page.locator("#user").click();
-	// The mark is up, but an empty field gets no completion: a page that focuses its own username
+	// The mark is up, but an empty field draws nothing: a page that focuses its own username
 	// field on load must not let a stray Enter fill the account.
 	await expect(markHost(page)).toHaveCount(1);
 	await expect(page.locator("#user")).toHaveValue("");
@@ -407,33 +369,6 @@ test("Enter on an empty field submits without filling", async ({ context, extens
 		.toBe(true);
 
 	await expect(page.locator("#user")).toHaveValue("");
-	await expect(page.locator("#pass")).toHaveValue("");
-});
-
-test("a page that hides the mark cannot turn Enter into a fill", async ({
-	context,
-	extensionId,
-}) => {
-	const popup = await context.newPage();
-	await createVault(popup, extensionId);
-	await openPopup(popup, extensionId);
-	await seedExampleLogin(popup);
-	await setTrigger(popup, "icon");
-
-	const page = await context.newPage();
-	await serve(page, GUARDED_LOGIN);
-	await page.goto("https://example.com/");
-	// The reviewer's repro: the page hides the affordance, focuses its own username field, and a
-	// stray Enter must not fill the login the user never saw confirmed.
-	await page.addStyleTag({ content: 'div[id^="bmk-"] { display: none !important; }' });
-	await page.locator("#user").click();
-	await page.locator("#user").fill("al");
-	await page.keyboard.press("Enter");
-	await expect
-		.poll(() => page.evaluate(() => (window as { __submitted?: boolean }).__submitted))
-		.toBe(true);
-
-	await expect(page.locator("#user")).toHaveValue("al");
 	await expect(page.locator("#pass")).toHaveValue("");
 });
 
@@ -890,8 +825,7 @@ test("typing narrows an open quiet-mode menu", async ({ context, extensionId }) 
 	await expect(frame.locator(".tp-item-compact")).toHaveCount(1, { timeout: 10_000 });
 	await expect(frame.locator(".tp-item-compact").first()).toContainText("Personal");
 
-	// Enter picks the filtered row the old-fashioned way: the menu is open, so the pick goes
-	// through the trusted click path, not through the submit key.
+	// The menu is open, so the pick goes through the menu's own path, not the submit key.
 	await waitOutPickerClickGuard(page);
 	await frame.locator(".tp-item-compact").first().click();
 	await expect(page.locator("#user")).toHaveValue("alice.personal@example.com");
@@ -905,10 +839,7 @@ test("typing narrows an open quiet-mode menu", async ({ context, extensionId }) 
 	await expect(pickerFrame(page)!.locator(".tp-item-compact")).toHaveCount(2, { timeout: 10_000 });
 });
 
-test("typing with one saved login keeps the filtered menu and the completion", async ({
-	context,
-	extensionId,
-}) => {
+test("typing with one saved login keeps the filtered menu", async ({ context, extensionId }) => {
 	const popup = await context.newPage();
 	await createVault(popup, extensionId);
 	await openPopup(popup, extensionId);
@@ -926,15 +857,16 @@ test("typing with one saved login keeps the filtered menu and the completion", a
 	const frame = pickerFrame(page)!;
 	await expect(frame.locator(".tp-item-compact")).toHaveCount(1, { timeout: 10_000 });
 
-	// One login used to remove the menu on the first keystroke, leaving only the completion.
+	// One login used to remove the menu on the first keystroke; the filtered list stays now.
 	await page.keyboard.type("ali");
 	await expect(frame.locator(".tp-item-compact")).toHaveCount(1, { timeout: 10_000 });
 	await expect(frame.locator(".tp-item-compact").first()).toContainText("alice@example.com");
 
-	// ...and Enter completes the username only; the password comes from the menu or the shortcut.
-	await page.keyboard.press("Enter");
+	// The menu is the way in: the typed text narrows it, and a row click fills the login.
+	await waitOutPickerClickGuard(page);
+	await frame.locator(".tp-item-compact").first().click();
 	await expect(page.locator("#user")).toHaveValue("alice@example.com");
-	await expect(page.locator("#pass")).toHaveValue("");
+	await expect(page.locator("#pass")).toHaveValue("s3cr3t-pw-01");
 });
 
 test("Alt+ArrowDown opens the menu from the field and Escape closes it", async ({
@@ -981,11 +913,6 @@ test("the mark in a filled password field opens the menu", async ({ context, ext
 	await serve(page, SQUARE_LOGIN);
 	await page.goto("https://example.com/");
 	await page.locator("#user").click();
-	await page.locator("#user").fill("a");
-	await page.keyboard.press("Enter");
-	// Enter only ever completes the username; the password needs a pick from the menu.
-	await expect(page.locator("#user")).toHaveValue("alice@example.com");
-	await expect(page.locator("#pass")).toHaveValue("");
 	await clickMark(page);
 	await expect(async () => {
 		expect(pickerFrame(page)).toBeDefined();
@@ -1070,11 +997,6 @@ test("clicking the password mark switches the open username menu", async ({
 	await serve(page, SQUARE_LOGIN);
 	await page.goto("https://example.com/");
 	await page.locator("#user").click();
-	await page.locator("#user").fill("a");
-	await page.keyboard.press("Enter");
-	// Enter only ever completes the username; the password needs a pick from the menu.
-	await expect(page.locator("#user")).toHaveValue("alice@example.com");
-	await expect(page.locator("#pass")).toHaveValue("");
 	await clickMark(page);
 	await expect(async () => {
 		expect(pickerFrame(page)).toBeDefined();
@@ -1143,11 +1065,6 @@ test("the password mark switches an above-opening username menu", async ({
 	await serve(page, bottom);
 	await page.goto("https://example.com/");
 	await page.locator("#user").click();
-	await page.locator("#user").fill("a");
-	await page.keyboard.press("Enter");
-	// Enter only ever completes the username; the password needs a pick from the menu.
-	await expect(page.locator("#user")).toHaveValue("alice@example.com");
-	await expect(page.locator("#pass")).toHaveValue("");
 	await clickMark(page);
 	await expect(async () => {
 		expect(pickerFrame(page)).toBeDefined();
@@ -1480,10 +1397,7 @@ const IDENTIFIER_FIRST = `<!doctype html><html><head><title>Sign in</title><styl
 	</script>
 </body></html>`;
 
-test("Enter fills the username and submits on an identifier-first page", async ({
-	context,
-	extensionId,
-}) => {
+test("Enter submits on an identifier-first page", async ({ context, extensionId }) => {
 	const popup = await context.newPage();
 	await createVault(popup, extensionId);
 	await openPopup(popup, extensionId);
@@ -1497,9 +1411,9 @@ test("Enter fills the username and submits on an identifier-first page", async (
 	await expect(markHost(page)).toHaveCount(1, { timeout: 10_000 });
 	await page.keyboard.press("Enter");
 
-	// The username completes and the page's own Enter submit runs; there is no password on this
-	// step, so the whole-login fill would race the page's navigation and be refused.
-	await expect(page.locator("#user")).toHaveValue("alice@example.com");
+	// Enter has no Bramble behavior here: it completes nothing and fills nothing, and the page's
+	// own submit runs so the identifier-first step can advance.
+	await expect(page.locator("#user")).toHaveValue("al");
 	await expect
 		.poll(() => page.evaluate(() => (window as { __submitted?: boolean }).__submitted))
 		.toBe(true);
@@ -1646,13 +1560,10 @@ test("the shipped default fills a login and a card with no stored trigger", asyn
 		)
 		.not.toBe("block");
 
-	// One typed character draws the completion; Enter takes only the username, so the page
-	// stays put and the password comes from the menu, exactly as a fresh install would.
+	// Typing draws no completion and no panel; the mark is the way in, and a row click fills the
+	// login, exactly as a fresh install would.
 	await page.locator("#user").fill("a");
-	await page.keyboard.press("Enter");
-	await expect(page.locator("#user")).toHaveValue("alice@example.com");
-	await expect(page.locator("#pass")).toHaveValue("");
-	await expect(page).toHaveURL("https://example.com/");
+	await expect(page.locator("#user")).toHaveValue("a");
 	await page.locator("#user").fill("");
 	await clickMark(page);
 	await expect.poll(() => pickerFrame(page), { timeout: 10_000 }).toBeDefined();
@@ -1697,64 +1608,16 @@ test("an opaque pointer-events-none overlay cannot turn Enter into a password fi
 			"position: fixed; inset: 0; background: #fff; z-index: 2147483647; pointer-events: none;";
 		document.body.appendChild(overlay);
 	});
-	await page.locator("#user").click();
-	await page.locator("#user").fill("al");
-	await page.keyboard.press("Enter");
-
-	// Enter is capped at the username by design: the hit test skips the overlay, so the
-	// completion may land, and that is the whole of the damage. The password never arrives.
-	await expect(page.locator("#user")).toHaveValue("alice@example.com");
-	await expect(page.locator("#pass")).toHaveValue("");
-});
-
-test("a page that camouflages the mark's ink cannot turn Enter into a fill", async ({
-	context,
-	extensionId,
-}) => {
-	const popup = await context.newPage();
-	await createVault(popup, extensionId);
-	await openPopup(popup, extensionId);
-	await seedExampleLogin(popup);
-	await setTrigger(popup, "icon");
-
-	const page = await context.newPage();
-	await serve(page, GUARDED_LOGIN);
-	await page.goto("https://example.com/");
-	await page.addStyleTag({
-		content: 'div[id^="bmk-"] { --mark-ink: transparent !important; }',
+	// Keep the fixture in place: Enter runs the form's own submit now, and this test is about
+	// what Enter does not do.
+	await page.evaluate(() => {
+		document.querySelector("form")?.addEventListener("submit", (e) => e.preventDefault());
 	});
 	await page.locator("#user").click();
 	await page.locator("#user").fill("al");
 	await page.keyboard.press("Enter");
-	await expect
-		.poll(() => page.evaluate(() => (window as { __submitted?: boolean }).__submitted))
-		.toBe(true);
 
-	await expect(page.locator("#pass")).toHaveValue("");
-});
-
-test("a page that moves the mark off the field cannot turn Enter into a fill", async ({
-	context,
-	extensionId,
-}) => {
-	const popup = await context.newPage();
-	await createVault(popup, extensionId);
-	await openPopup(popup, extensionId);
-	await seedExampleLogin(popup);
-	await setTrigger(popup, "icon");
-
-	const page = await context.newPage();
-	await serve(page, GUARDED_LOGIN);
-	await page.goto("https://example.com/");
-	await page.addStyleTag({
-		content: 'div[id^="bmk-"] { transform: translateX(400px) !important; }',
-	});
-	await page.locator("#user").click();
-	await page.locator("#user").fill("al");
-	await page.keyboard.press("Enter");
-	await expect
-		.poll(() => page.evaluate(() => (window as { __submitted?: boolean }).__submitted))
-		.toBe(true);
-
+	// Enter has no Bramble behavior under the overlay: no completion, no fill, no secret.
+	await expect(page.locator("#user")).toHaveValue("al");
 	await expect(page.locator("#pass")).toHaveValue("");
 });

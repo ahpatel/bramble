@@ -894,7 +894,7 @@ describe("content: username filter on login picker", () => {
 
 	it("keeps a matching single login while typing, and drops the menu on a non-match", () => {
 		// Filtering decides, not the raw login count: one saved login that matches the typed
-		// prefix stays visible with its completion, and a value that matches nothing hides it.
+		// prefix stays visible, and a value that matches nothing hides it.
 		const oneLogin = [{ id: "1", name: "GitHub", secondary: "alice@example.com" }];
 		const user = document.getElementById("user") as HTMLInputElement;
 		user.focus();

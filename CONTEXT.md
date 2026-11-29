@@ -174,12 +174,11 @@ Two consequences worth stating, because both have been got wrong:
 
 - **Mark**: the in-field Bramble berry, with the number of entries the field would
   list. It is one closed-shadow host (`content/affordance.ts`) that also carries the
-  username completion, the one-time hint and the pick chip. It has no fill path of
-  its own: a click opens the list, and a password still needs a trusted click in the
-  picker or a browser command. Enter only ever completes the username, gated on the
-  mark being visible and painted over the field; no page-side check can vouch for
-  what the user sees, so the submit key never releases a secret.
-- **Affordance**: the module and host that own the mark, completion, hint and chip.
+  one-time hint and the pick chip. It has no fill path of its own: a click opens the
+  list, and a password still needs a trusted click in the picker or a browser
+  command. No keypress carries a Bramble behavior of its own: Enter is the form's
+  submit unless the open menu's highlighted row takes it.
+- **Affordance**: the module and host that own the mark, hint and chip.
   Use "mark" for the visible berry and "affordance" for the code seam.
 - **Pick chip**: the entry-name confirmation that grows from the mark. A pick holds
   it for 2s and slides it into the berry over another 2s; a keyboard cycle holds it

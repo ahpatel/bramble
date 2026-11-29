@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // The affordance keeps module-level singleton state (one host, one rAF tracker, timers), so each
 // test imports a fresh copy. The shadow root is closed on purpose; `__shadowRootForTest` is the
-// only way in, and it is what lets these tests see the mark/ghost/HUD at all.
+// only way in, and it is what lets these tests see the mark/chip/HUD at all.
 const h = vi.hoisted(() => ({
 	teardown: null as (() => void) | null,
 	hintShown: 0,
@@ -16,7 +16,7 @@ vi.mock("./content-api", () => ({
 }));
 vi.mock("./detection", () => ({ anchorIsLive: () => true }));
 vi.mock("./i18n", () => ({
-	t: (key: string) => (key === "enterKey" ? "Enter" : key),
+	t: (key: string) => key,
 }));
 vi.mock("./lifecycle", () => ({
 	onTeardown: (cb: () => void) => {
@@ -64,8 +64,7 @@ beforeEach(async () => {
 	document.body.innerHTML = "";
 	h.teardown = null;
 	h.hintShown = 0;
-	// jsdom has no layout. The field answers with a real box; every mirror span measures 20px so
-	// the completion fits inside the field.
+	// jsdom has no layout. The field answers with a real box; other elements measure 20px.
 	vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
 		if (this.tagName === "INPUT") return FIELD_BOX;
 		// host-offset.ts's 0x0 probe sits on the containing block's origin, so it answers 0,0.
@@ -106,14 +105,13 @@ describe("affordance: the in-field mark", () => {
 
 		const shadow = root();
 		const host = shadow.host as HTMLElement;
-		// Closed: the page gets null, which is what keeps the completion and entry name unreadable.
+		// Closed: the page gets null, which is what keeps the entry name unreadable.
 		expect(host.shadowRoot).toBeNull();
 		expect(host.style.display).toBe("block");
 		expect(host.style.transform).toBe("translate3d(10px, 20px, 0)");
 		expect(host.style.width).toBe("200px");
 		expect(host.style.height).toBe("40px");
 		expect(part(".mark")).toBeTruthy();
-		expect(part(".enter-key").textContent).toBe("Enter");
 		expect(mod.affordance.visibleFor()).toBe(field);
 		expect(mod.affordance.ownsNode(host)).toBe(true);
 		expect(mod.affordance.ownsNode(document.body)).toBe(false);
@@ -153,7 +151,7 @@ describe("affordance: the in-field mark", () => {
 		expect(part(".hint").classList.contains("show")).toBe(false);
 	});
 
-	it("hides the mark and the completion in shortcut-only mode", () => {
+	it("hides the mark in shortcut-only mode", () => {
 		const field = input();
 		mod.affordance.show(field);
 		mod.affordance.setMarkAllowed(false);
@@ -169,92 +167,6 @@ describe("affordance: the in-field mark", () => {
 		const host = root().host as HTMLElement;
 		h.teardown?.();
 		expect(host.isConnected).toBe(false);
-	});
-
-	it("only trusts a mark that is drawn where the user can see it", () => {
-		const field = input();
-		mod.affordance.show(field);
-		part<HTMLElement>(".mark").style.color = "rgb(23, 32, 43)";
-		expect(mod.affordance.markTrustworthy()).toBe(true);
-
-		// Shortcut mode and a hidden field draw no mark, so Enter must not fill.
-		mod.affordance.setMarkAllowed(false);
-		expect(mod.affordance.markTrustworthy()).toBe(false);
-		mod.affordance.setMarkAllowed(true);
-		mod.affordance.show(field);
-
-		// An overlay that covers the mark defeats the check even while the host is connected.
-		Object.defineProperty(document, "elementFromPoint", {
-			value: () => document.body,
-			configurable: true,
-		});
-		expect(mod.affordance.markTrustworthy()).toBe(false);
-		delete (document as { elementFromPoint?: unknown }).elementFromPoint;
-	});
-
-	it("keeps the Enter keycap hidden when there is no ghost to accept", () => {
-		// A fully typed username has no completion to accept: Enter stays the form's submit, so
-		// the keycap must not promise an action the field will not take.
-		const field = input();
-		field.value = "alice@example.com";
-		mod.affordance.show(field);
-		expect(part(".enter-key").classList.contains("show")).toBe(false);
-	});
-
-	it("does not trust a mark whose ink is invisible", () => {
-		const field = input();
-		mod.affordance.show(field);
-		const mark = part<HTMLElement>(".mark");
-		mark.style.color = "rgba(0, 0, 0, 0)";
-		expect(mod.affordance.markTrustworthy()).toBe(false);
-		mark.style.color = "rgb(23, 32, 43)";
-		expect(mod.affordance.markTrustworthy()).toBe(true);
-	});
-});
-
-describe("affordance: the username completion", () => {
-	it("paints the remainder after the typed text and clears it", () => {
-		const field = input();
-		field.value = "alice";
-		mod.affordance.show(field);
-		mod.affordance.preview(field, "example.com");
-
-		const ghost = part(".ghost");
-		expect(ghost.classList.contains("show")).toBe(true);
-		expect(ghost.textContent).toBe("example.com");
-		expect(part(".enter-key").classList.contains("show")).toBe(true);
-
-		mod.affordance.clearPreview();
-		expect(ghost.classList.contains("show")).toBe(false);
-		expect(ghost.textContent).toBe("");
-		expect(part(".enter-key").classList.contains("show")).toBe(false);
-	});
-
-	it("draws nothing for a field other than the visible one", () => {
-		const field = input();
-		const other = input();
-		mod.affordance.show(field);
-		expect(mod.affordance.preview(other, "example.com")).toBe(false);
-		expect(part(".ghost").classList.contains("show")).toBe(false);
-	});
-
-	it("measures inside the closed shadow root, so the page cannot read the completion", () => {
-		const field = input();
-		field.value = "alice";
-		mod.affordance.show(field);
-		expect(mod.affordance.preview(field, "example.com")).toBe(true);
-
-		// The page's light DOM holds the host and nothing else: no mirror span it could read.
-		expect(document.querySelectorAll("span")).toHaveLength(0);
-		expect(root().querySelector(".measure")?.textContent).toBe("example.com");
-	});
-
-	it("reports whether the ghost was drawn, so Enter only accepts what is visible", () => {
-		const field = input();
-		field.value = "alice";
-		mod.affordance.show(field);
-		expect(mod.affordance.preview(field, "example.com")).toBe(true);
-		expect(mod.affordance.preview(field, "")).toBe(false);
 	});
 });
 

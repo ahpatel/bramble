@@ -83,7 +83,7 @@ export function GeneralSection() {
 		if (trigger === "shortcut") {
 			return t`Nothing is drawn on the page. Use the keyboard shortcut to fill a login.`;
 		}
-		return t`A small Bramble mark appears in the field. Click it to see saved logins, or type a username to see it completed.`;
+		return t`A small Bramble mark appears in the field. Click it to see saved logins.`;
 	};
 
 	// The current vault's name, edited inline, and renamed on every device in its sync group.
@@ -406,10 +406,10 @@ export function GeneralSection() {
 				</Row>
 			)}
 
-			{/* How the dropdown is reached. "Icon" is the quiet default: a mark in the field, a
-			    completion while typing, and no panel until asked. Persisting is the background's
-			    contract; setAutofillTrigger only moves what is already on screen. The rows are
-			    hidden with autofill off: there is nothing to reach. */}
+			{/* How the dropdown is reached. "Icon" is the quiet default: a mark in the field
+			    and no panel until asked. Persisting is the background's contract;
+			    setAutofillTrigger only moves what is already on screen. The rows are hidden
+			    with autofill off: there is nothing to reach. */}
 			{hasAutofillToggle && prefs.autofillEnabled && (
 				<Row
 					icon={<MousePointerClick className="w-4 h-4 text-primary" />}

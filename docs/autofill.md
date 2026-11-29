@@ -226,21 +226,16 @@ while the vault is locked.
 
 | mode | on focus, hover, or typing | what is drawn |
 | --- | --- | --- |
-| `icon` (default) | nothing opens | a bramble berry inside the field, with the match count, plus a username completion |
+| `icon` (default) | nothing opens | a bramble berry inside the field, with the match count |
 | `focus` | the list opens | the same mark, with the list as before |
 | `shortcut` | nothing | nothing; the browser command fills and the pick chip confirms it |
 
 The mark is a closed-shadow host pinned to the field (`content/affordance.ts`). One host carries
-the mark, the completion, the one-time hint and the pick chip, so there is one rAF tracker and one
-teardown. It has **no fill path of its own**: a click only calls the same `showFor` the focus path
-uses, and a password still needs a trusted click inside the picker or a browser command. The one
-Enter path is gated on this mark being drawn where the user can see it (`markTrustworthy`): the
-host must be opaque, the button's centre must still be over the field, and the ink must clear a
-4.5:1 contrast floor against the field's background. A page that hides, fades, moves or
-camouflages the mark cannot turn a stray Enter into even a username completion. One page-side gap
-cannot be closed from here: `elementFromPoint` skips an element with `pointer-events: none`, so an
-opaque overlay the hit test cannot see still lets the completion land. That is why Enter is capped
-at the username: the worst that gap yields is a saved username in the field, never a password. A locked vault is
+the mark, the one-time hint and the pick chip, so there is one rAF tracker and one teardown. It has
+**no fill path of its own**: a click only calls the same `showFor` the focus path uses, and a
+password still needs a trusted click inside the picker or a browser command. No keypress carries a
+Bramble behavior of its own: Enter is the form's submit unless the open menu's highlighted row
+takes it, and the mark is the quiet mode's only affordance. A locked vault is
 the
 one branch: the mark opens the unlock pop-out directly instead of drawing the locked row, which is
 the focus-mode path. `pointer-events: none`
@@ -299,47 +294,20 @@ the background owns `pref.autofillIconHintSeen` and stops sending `hint` after t
 cannot follow the user from site to site and a page that never draws it cannot suppress it
 elsewhere.
 
-### Inline username completion
+### The keyboard
 
-In `icon` mode, the best matching login's username is painted as ghost text after what the user has
-typed. It is username-only by construction: the password field never gets a completion, because a
-completion there would reveal the password's length and characters. It appears only after the user
-has typed at least one character, while the username field is focused, the caret is at the end of
-the value, and a saved username starts with the typed text. The ghost, and the mirror span that
-measures it, live in the mark's closed shadow root, so the page cannot read which account is being
-suggested. A completion the ghost did not actually paint (an RTL field, a remainder too wide for
-the field) is not remembered, so Enter cannot accept something never shown.
+There is no inline username completion. Typing draws nothing; in `icon` mode the mark is the only
+affordance, and it opens the list on a click or `Alt+ArrowDown`. Enter carries no Bramble behavior
+of its own: with the menu closed it is the form's own submit; with the menu open an
+arrow-highlighted row wins and fills both fields, like a click, and with no highlighted row it
+falls through so the form submits normally. The password comes from a pick in the menu or from the
+`autofill-cycle` command, both of which are genuine user gestures the page cannot synthesize. Tab
+is deliberately not involved: it keeps its native focus move.
 
-Tab is deliberately not involved: it keeps its native focus move. **Enter takes only the
-username**: it completes the field with the ghost's remainder and never fetches a password. The
-password comes from a pick in the menu or from the `autofill-cycle` command, both of which are
-genuine user gestures the page cannot synthesize. The reason is the reach of a page-side check:
-`elementFromPoint` skips an overlay with `pointer-events: none`, so an opaque overlay over the
-field passes the mark's visibility test while the user cannot see what they are confirming. No
-page-side check can vouch for what the user sees, so Enter is capped at the one value the user was
-already typing toward. (The same caveat is documented for the picker in "Two more gates apply to
-clicks only"; there the early-click and browser-vouch gates carry the weight, and an overlay is
-left holding a click that goes through it.)
-
-With a password field on screen, Enter completes the username and stops: the form does not submit,
-because a half-filled submit would lose the user's place. The second Enter submits, as it always
-did. On identifier-first pages (Google, Yahoo) there is no password field on this step, so Enter
-completes the username and submits, letting the page advance; the next step's mark offers the
-password.
-
-The value must have come from the user's own typing: an empty field gets no ghost, and a value the
-page pre-filled (or the browser's own autofill wrote) does not turn the submit key into a Bramble
-completion. The mark must also be drawn, unobscured and painted in a visible ink over the field; if
-the page hides, fades, moves or camouflages it, Enter does not even complete. A page-side hit test
-cannot see an element with `pointer-events: none`, so a covering overlay still lets the completion
-land; that gap is the reason Enter is capped at the username. A fully typed username has no
-completion to accept, so Enter keeps its native submit.
-
-With the menu open, Enter belongs to the menu: an arrow-highlighted row wins and fills both fields,
-like a click. With no highlighted row, Enter takes the field's visible completion (the username,
-never a password) when one is showing, and otherwise keeps its native submit. An empty or
-page-prefilled field keeps Enter as the form's submit, so a credential is not filled just by
-focusing.
+An earlier revision completed the username on Enter and capped it there. It was removed rather
+than kept: the completion's only action was that keypress, a page-side visibility check cannot
+vouch for what the user sees while the key is taken, and the menu and the command already cover
+the fill without a second thing to explain.
 
 ### The adaptive skin
 
@@ -411,8 +379,8 @@ Security and lifetime:
   list under the cycle would make the next press repeat the entry just filled. The carry is still
   recorded and lands on the next natural query.
 
-The mark's ghost completion and the cycle both read the same ordered list, so the username preview
-and the first shortcut press also start with the site's last-used login.
+The cycle reads the same ordered list as the menu, so the first shortcut press starts with the
+site's last-used login.
 
 ### Placement and height
 
@@ -837,8 +805,7 @@ from the keyboard.
 
 The **in-field mark** is deliberately not an iframe: it has to sit inside the field's own box, and
 it holds no rows, ids or secrets. It is a page-DOM host with a closed shadow root
-(`host.shadowRoot === null`), so the page cannot read the mark, the username completion or the chip
-text. A page can cover it or remove it, which costs the user an affordance, never a fill: the mark
+(`host.shadowRoot === null`), so the page cannot read the mark, the hint or the chip text. A page can cover it or remove it, which costs the user an affordance, never a fill: the mark
 only opens the list, and the list's own origin boundary and trusted-click gate are unchanged.
 
 The iframe holds **no secrets**. It receives only summaries (name + masked
