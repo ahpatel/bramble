@@ -1170,7 +1170,7 @@ function applyAutofillTrigger(trigger: AutofillTrigger): void {
 	// a panel the user had just opened with the mark, so only a real change moves anything.
 	if (autofillTrigger === trigger) return;
 	autofillTrigger = trigger;
-	affordance.setMarkAllowed(trigger !== "shortcut");
+	affordance.setMarkAllowed(trigger === "icon");
 	if (autofillDisabled) return;
 	if (trigger !== "focus") removePicker();
 	if (trigger === "shortcut") {

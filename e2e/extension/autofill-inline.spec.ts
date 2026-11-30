@@ -416,6 +416,8 @@ test("focus mode still opens the panel on focus; shortcut mode draws nothing", a
 	await expect(async () => {
 		expect(pickerFrame(page)).toBeDefined();
 	}).toPass({ timeout: 20_000 });
+	// Focus mode keeps the old list-on-focus behaviour: no in-field mark.
+	await expect(markHost(page)).toHaveCount(0);
 
 	await setTrigger(popup, "shortcut");
 	await page.reload();

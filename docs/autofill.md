@@ -227,7 +227,7 @@ while the vault is locked.
 | mode | on focus, hover, or typing | what is drawn |
 | --- | --- | --- |
 | `icon` (default) | nothing opens | a bramble berry inside the field, with the match count |
-| `focus` | the list opens | the same mark, with the list as before |
+| `focus` | the list opens | nothing extra; the list opens as before |
 | `shortcut` | nothing | nothing; the browser command fills and the pick chip confirms it |
 
 The mark is a closed-shadow host pinned to the field (`content/affordance.ts`). One host carries
