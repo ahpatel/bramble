@@ -190,5 +190,3 @@ Two consequences worth stating, because both have been got wrong:
   ink, hairline and font, read from the anchor field.
 - **Carry**: the card or login this tab picked last, so the next field's menu leads
   with the entry already used on the page.
-- **Cycle**: the `autofill-cycle` and `autofill-cycle-back` browser commands, which
-  fill the next saved login for the focused field and wrap at the end.

@@ -301,7 +301,7 @@ affordance, and it opens the list on a click or `Alt+ArrowDown`. Enter carries n
 of its own: with the menu closed it is the form's own submit; with the menu open an
 arrow-highlighted row wins and fills both fields, like a click, and with no highlighted row it
 falls through so the form submits normally. The password comes from a pick in the menu or from the
-`autofill-cycle` command, both of which are genuine user gestures the page cannot synthesize. Tab
+`fill-login` command, both of which are genuine user gestures the page cannot synthesize. Tab
 is deliberately not involved: it keeps its native focus move.
 
 An earlier revision completed the username on Enter and capped it there. It was removed rather
@@ -441,30 +441,20 @@ asks the background to open the full Bramble window on `/vault/<entryId>`.
   open. `Ctrl/Cmd+Enter` on a highlighted row is the keyboard path to the same action; it uses the
   id the iframe reported for the highlight and the same rendered-id check as the click.
 
-### The keyboard commands
+### The keyboard command
 
-Three manifest commands are relayed by the background. `autofill-cycle` and `autofill-cycle-back`
-step through the list in the active tab; `fill-login` fills the page's login without opening the
-list. `fill-login` ships with `Ctrl+Shift+L` (`Command+Shift+L` on macOS); `autofill-cycle` and
-`autofill-cycle-back` have no default, because Alt+Shift+L duplicated the fill chord's class and
-took over the macOS Option+Shift+L keystroke on every page. The user binds the cycle commands in
-the browser's
-extension-shortcuts page; Settings reads the bound chord from `commands.getAll()` rather than
-assuming it, and "Change" opens that page where the browser allows it.
+`fill-login` is relayed by the background and fills the page's login without opening the list. It
+ships with `Ctrl+Shift+L` (`Command+Shift+L` on macOS); the user can rebind it in the browser's
+extension-shortcuts page.
 
 A command is a genuine user gesture, so it fills directly instead of opening the list. Only the
 frame with a focused candidate field acts; every other frame ignores the message, which is what
 keeps a tab-wide message from filling a form nobody is looking at. The field itself is page-chosen,
-though, so a cycle fill only goes to a rendered, on-screen field the page model itself placed: a
-script-focused box that merely claims a password type, or a real login input the page has parked
-off-screen and focused with `preventScroll`, is not a sink the chord can be steered into. The first
-press fills the first entry, the next advances and wraps, and the sequence resets when the field or
-the match set changes or after six seconds. The pick still goes through `AUTOFILL_SELECT`, so the
-background re-checks the verified page origin before returning a login's secrets. A chip extends
-from the mark with `2/3` and the entry name, then fades out, so a press names what it took. The
-chip lives in the same page-side host as the mark: an overlay with `pointer-events: none` can hide
-it, as it can hide the mark, so the guarantee is the fill's target, not the chip's pixels. The
-cycle's chip is the short variant (800ms hold, 160ms fade) rather than the 2s pick animation.
+though, so the command only fills a rendered, on-screen login field: a script-focused box that
+merely claims a password type, or a real login input the page has parked off-screen and focused with
+`preventScroll`, is not a sink the chord can be steered into. The pick still goes through
+`AUTOFILL_SELECT`, so the background re-checks the verified page origin before returning a login's
+secrets.
 
 `fill-login` chooses the login whose username starts with what is typed in the username field,
 else whose name does, else the site's first. The background issues a one-shot, in-memory grant for

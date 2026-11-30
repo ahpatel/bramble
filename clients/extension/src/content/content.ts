@@ -893,111 +893,6 @@ function selectMatch(
 	}).then((response) => applySelectResponse(intent, response, pageIsLive));
 }
 
-/** The entry the shortcut filled last, so repeated presses advance instead of restarting. */
-let cycleState: {
-	field: HTMLInputElement;
-	key: string;
-	index: number;
-	at: number;
-} | null = null;
-// A fill is a round trip; a second press before it lands would skip an entry the user never saw.
-let cyclePending = false;
-const CYCLE_RESET_MS = 6000;
-
-/** The entries the shortcut would cycle for `field`, in the order the panel would show them. */
-function cycleEntries(
-	field: HTMLInputElement,
-): { matches: MatchSummary[]; otpOnly: boolean } | null {
-	if (!cachedResult) return null;
-	const kind = kindOf(getPageFields(), field);
-	if (kind === "card") {
-		const cards = cardRows(cachedResult);
-		return cards.matches.length > 0 ? { matches: cards.matches, otpOnly: false } : null;
-	}
-	if (kind === "otp") {
-		const otps = entriesForKind(cachedResult, "otp");
-		return otps.length > 0 ? { matches: otps, otpOnly: true } : null;
-	}
-	const rows = loginRows(field, cachedResult.logins);
-	return rows.matches.length > 0 ? { matches: rows.matches, otpOnly: false } : null;
-}
-
-/** True when the page model itself placed `field` among its login, card or OTP fields. A page can
- *  give any box a password type, but it cannot make the model place it, so this is the set the
- *  cycle command may fill. */
-function isModelledField(field: HTMLInputElement): boolean {
-	const model = getPageFields();
-	return (
-		field === model.login.username ||
-		field === model.login.password ||
-		field === model.card.number ||
-		field === model.card.name ||
-		field === model.card.expCombined ||
-		field === model.card.expMonth ||
-		field === model.card.expYear ||
-		field === model.card.cvv ||
-		model.otp.includes(field)
-	);
-}
-
-/**
- * Fill the next (or previous) entry for the field the user is in, driven by the browser command.
- *
- * A command is a genuine user gesture - the page cannot synthesize one - so this fills directly
- * rather than opening a panel. The background still re-checks that a login matches the verified
- * page origin before returning any secret, exactly as it does for a click.
- *
- * Only the focused field is served. A frame with no focused candidate does nothing, which is what
- * keeps the message (sent to every frame in the tab) from filling a form nobody is looking at.
- */
-function cycleAutofill(back: boolean): void {
-	if (autofillDisabled || cyclePending) return;
-	if (document.visibilityState !== "visible" || !document.hasFocus()) return;
-	invalidatePageFields();
-	const field = focusedCandidate() ?? (pickerIsOpen() ? anchorField() : null);
-	// The chord is a genuine user gesture, but the field it lands in is page-chosen: `kindOf`
-	// claims any password input, so a script-focused hidden box would otherwise be a fill sink
-	// the page can read. Only a rendered field the model itself placed may receive a fill, the
-	// same bar the fill-login command uses. It must also be on screen: the page can focus a login
-	// box it parked off-screen with `preventScroll`, and the user cannot see what gets filled.
-	if (!field || !isRendered(field) || !isOnScreen(field) || !isModelledField(field)) return;
-	if (cachedResult?.locked) {
-		showLockedPicker(field, cachedResult.hasPotentialMatch);
-		return;
-	}
-	if (!cachedResult) {
-		queryAutofill();
-		return;
-	}
-	const list = cycleEntries(field);
-	if (!list) return;
-	const kind = kindOf(getPageFields(), field);
-	if (!kind) return;
-	const key = list.matches.map((m) => m.id).join("\0");
-	const total = list.matches.length;
-	const now = Date.now();
-	const same =
-		cycleState !== null &&
-		cycleState.field === field &&
-		cycleState.key === key &&
-		now - cycleState.at < CYCLE_RESET_MS;
-	// A new cycle starts before the first entry (forward) or after the last (back), so one
-	// press lands on the expected end without special-casing the wrap below.
-	const base = same ? cycleState!.index : back ? 0 : -1;
-	const index = (base + (back ? -1 : 1) + total) % total;
-	const entry = list.matches[index];
-	if (!entry) return;
-	cyclePending = true;
-	void selectMatch(entry.id, false, list.otpOnly, field, undefined, { refresh: false }).then(
-		(filled) => {
-			cyclePending = false;
-			if (!filled) return;
-			cycleState = { field, key, index, at: Date.now() };
-			affordance.flash(field, entry.name, `${index + 1}/${total}`, { quick: true });
-		},
-	);
-}
-
 /**
  * Open the full Bramble window on `entryId`, for fields the picker does not fill.
  *
@@ -1936,14 +1831,6 @@ try {
 		if (message?.type === "AUTOFILL_DENSITY") {
 			// The density-only push from Settings, same contract as the trigger push above.
 			pushAutofillDensity((message.payload as { density?: unknown } | undefined)?.density);
-			sendResponse({ ok: true });
-			return false;
-		}
-
-		if (message?.type === "AUTOFILL_CYCLE") {
-			// A browser command, relayed by the background. It reached every frame in the tab; only
-			// the one with a focused candidate field acts.
-			cycleAutofill((message.payload as { back?: boolean } | undefined)?.back === true);
 			sendResponse({ ok: true });
 			return false;
 		}

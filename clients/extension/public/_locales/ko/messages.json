@@ -230,13 +230,5 @@
 	"hudFillRefused": {
 		"message": "Couldn't fill",
 		"description": "HUD shown when a keyboard pick cannot fill, such as when the vault is locked or the site no longer matches."
-	},
-	"cmdAutofillCycle": {
-		"message": "Bramble에서 채우기",
-		"description": "Keyboard-shortcut command label shown in the browser's extension shortcuts page."
-	},
-	"cmdAutofillCycleBack": {
-		"message": "Fill the previous saved login",
-		"description": "Keyboard-shortcut command label shown in chrome://extensions/shortcuts."
 	}
 }

@@ -10,7 +10,7 @@ import {
 	setAutofillIndex,
 	TEST_VEK_KEY,
 } from "../test/test-harness";
-import { getPageFields, invalidatePageFields } from "./field-model";
+import { invalidatePageFields } from "./field-model";
 
 // Regression for issue #20: unlocking the vault while a "Vault locked" picker is open must
 // replace it with suggestions in place, even though unlocking (via the toolbar/pop-out) moves
@@ -1017,67 +1017,6 @@ describe("content: direct select response binding", () => {
 			},
 		});
 		expect(fillForm).toHaveBeenCalledWith("me", "secret", false, other);
-	});
-
-	it("ignores a script-focused password box the model did not place", () => {
-		// The cycle command is a trusted gesture, but the field it lands in is page-chosen: a
-		// page can focus a password input of its own and wait for the chord. Only a rendered
-		// field the page model placed may receive the fill.
-		document.body.insertAdjacentHTML("beforeend", `<input id="decoy" type="password" />`);
-		invalidatePageFields();
-		const decoy = document.getElementById("decoy") as HTMLInputElement;
-		// Rendered-looking, so only the model-placement check can refuse it.
-		decoy.getBoundingClientRect = () =>
-			({
-				x: 40,
-				y: 300,
-				left: 40,
-				top: 300,
-				width: 200,
-				height: 30,
-				right: 240,
-				bottom: 330,
-				toJSON: () => ({}),
-			}) as DOMRect;
-		decoy.focus();
-		expect(getPageFields().login.password?.id).toBe("pass");
-
-		send({
-			type: "AUTOFILL_MATCHES",
-			payload: result({ logins: [{ id: "1", name: "Example", secondary: "me" }] }),
-		});
-		send({ type: "AUTOFILL_CYCLE", payload: { back: false } });
-
-		expect(pendingSelectResponses).toHaveLength(0);
-		expect(fillForm).not.toHaveBeenCalled();
-	});
-
-	it("ignores a modeled field the page parked off-screen", () => {
-		// Same shape as the decoy above, but the field is in the model: the page puts the real
-		// login form at left:-9999px and focuses it with preventScroll. A page-side size/style
-		// check passes; the user sees nothing. The command must refuse to ask for the secret.
-		const user = document.getElementById("user") as HTMLInputElement;
-		user.getBoundingClientRect = () =>
-			({
-				x: -9999,
-				y: 0,
-				left: -9999,
-				top: 0,
-				width: 200,
-				height: 30,
-				right: -9799,
-				bottom: 30,
-				toJSON: () => ({}),
-			}) as DOMRect;
-		user.focus();
-		send({
-			type: "AUTOFILL_MATCHES",
-			payload: result({ logins: [{ id: "1", name: "Example", secondary: "me" }] }),
-		});
-		send({ type: "AUTOFILL_CYCLE", payload: { back: false } });
-
-		expect(pendingSelectResponses).toHaveLength(0);
-		expect(fillForm).not.toHaveBeenCalled();
 	});
 
 	it("makes a late direct response inert after the anchor is replaced", () => {

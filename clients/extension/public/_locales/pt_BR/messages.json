@@ -230,13 +230,5 @@
 	"hudFillRefused": {
 		"message": "Não foi possível preencher",
 		"description": "HUD shown when a keyboard pick cannot fill, such as when the vault is locked or the site no longer matches."
-	},
-	"cmdAutofillCycle": {
-		"message": "Preencher o próximo login salvo",
-		"description": "Keyboard-shortcut command label shown in chrome://extensions/shortcuts."
-	},
-	"cmdAutofillCycleBack": {
-		"message": "Preencher o login salvo anterior",
-		"description": "Keyboard-shortcut command label shown in chrome://extensions/shortcuts."
 	}
 }
