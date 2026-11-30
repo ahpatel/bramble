@@ -300,6 +300,12 @@ function skinFor(field: HTMLInputElement): DropdownSkin {
 	return skin;
 }
 
+/** The skin the menu draws with. Row density is the user's setting, never the field's height: a
+ *  32px input would otherwise force the one-line compact rows on the comfortable default. */
+function menuSkin(field: HTMLInputElement, provided?: DropdownSkin): DropdownSkin {
+	return { ...(provided ?? skinFor(field)), compact: autofillDensity === "compact" };
+}
+
 /** The menu shows this many matches at most; the rest are reachable by typing. A site with 1,000
  *  saved logins should not put 1,000 rows in the iframe for a menu that shows six. */
 const MAX_MENU_ROWS = 50;
@@ -324,7 +330,7 @@ function showMatchesFor(
 	// The compact density puts the name and username on one line; comfortable gives the title its
 	// own row (and a second line when it needs one). The trigger mode only decides when the list
 	// opens, not how its rows are drawn.
-	const skin = autofillDensity === "compact" ? { ...base, compact: true } : base;
+	const skin = menuSkin(field, base);
 	// A first-paint height so a low field opens above the caret rather than flashing below. The
 	// UI's real height replaces it on the resize.
 	const rowHeight = skin.compact ? 54 : 56;
@@ -417,7 +423,7 @@ function handleRelayedKey(e: KeyboardEvent): boolean {
 }
 
 function showLockedFor(field: HTMLInputElement): void {
-	const skin = skinFor(field);
+	const skin = menuSkin(field);
 	const where = placement(field);
 	if (where === "none") {
 		removePicker();

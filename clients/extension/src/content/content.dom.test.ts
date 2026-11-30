@@ -948,6 +948,26 @@ describe("content: row density", () => {
 		expect(skinOf(showMatches.mock.calls.at(-1))?.compact).not.toBe(true);
 	});
 
+	it("keeps comfortable rows on a short field", () => {
+		// The field-height compact skin is for the menu's chrome, not the row layout. A 32px input
+		// used to force one-line rows on the comfortable default; the user's setting must win.
+		const user = document.getElementById("user") as HTMLInputElement;
+		user.getBoundingClientRect = () =>
+			({
+				x: 0,
+				y: 0,
+				left: 0,
+				top: 0,
+				width: 300,
+				height: 32,
+				right: 300,
+				bottom: 32,
+				toJSON: () => ({}),
+			}) as DOMRect;
+		openWith("comfortable");
+		expect(skinOf(showMatches.mock.calls.at(-1))?.compact).not.toBe(true);
+	});
+
 	it("draws compact rows when the query says compact", () => {
 		openWith("compact");
 		expect(skinOf(showMatches.mock.calls.at(-1))?.compact).toBe(true);

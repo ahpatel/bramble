@@ -524,6 +524,28 @@ test("the dropdown rows setting switches the menu between comfortable and compac
 	});
 });
 
+test("comfortable rows stay two-line on a short field", async ({ context, extensionId }) => {
+	const popup = await context.newPage();
+	await createVault(popup, extensionId);
+	await openPopup(popup, extensionId);
+	await seedLogin(popup, "Bank of America - Dad", "dad@example.com", "s3cr3t-pw-01");
+	await setTrigger(popup, "icon");
+	// The fixture sets compact for icon mode; this spec is about the comfortable setting on a
+	// field shorter than the skin's old compact threshold.
+	await popup.evaluate(() => chrome.storage.local.set({ "pref.autofillDensity": "comfortable" }));
+
+	const page = await context.newPage();
+	await serve(page, SQUARE_LOGIN);
+	await page.goto("https://example.com/");
+	await page.addStyleTag({ content: "input { height: 32px; }" });
+	await page.locator("#user").click();
+	await clickMark(page);
+	await expect.poll(() => pickerFrame(page), { timeout: 10_000 }).toBeDefined();
+	const frame = pickerFrame(page)!;
+	await expect(frame.locator(".tp-item")).toHaveCount(1, { timeout: 10_000 });
+	await expect(frame.locator(".tp-item-compact")).toHaveCount(0);
+});
+
 test("the login last used on the site leads the next menu", async ({ context, extensionId }) => {
 	const popup = await context.newPage();
 	await createVault(popup, extensionId);
