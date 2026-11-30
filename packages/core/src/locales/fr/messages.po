@@ -1433,11 +1433,11 @@ msgstr "Couleur"
 msgid "Combine into one"
 msgstr "Fusionner en un seul"
 
-#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Comfortable"
 msgstr "Confortable"
 
-#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Comfortable gives each login two lines; compact fits more."
 msgstr "Confortable donne deux lignes par connexion ; compact en affiche plus."
 
@@ -1449,7 +1449,7 @@ msgstr "Bientôt disponible"
 msgid "Comma (,)"
 msgstr "Virgule (,)"
 
-#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Compact"
 msgstr "Compact"
 
@@ -2093,7 +2093,7 @@ msgstr "Téléchargement…"
 msgid "Downloads and restarts Bramble. Your vault is untouched."
 msgstr "Télécharge et redémarre Bramble. Votre coffre-fort n'est pas affecté."
 
-#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Autofill menu rows"
 msgstr "Lignes du menu de remplissage automatique"
 
@@ -4226,7 +4226,7 @@ msgstr "La rotation a échoué et rien n’a été modifié. Déverrouillez le c
 #~ msgid "Runs on schedule even while Bramble is locked"
 #~ msgstr "S’exécute selon le calendrier même lorsque Bramble est verrouillé"
 
-#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Rows"
 msgstr "Lignes"
 

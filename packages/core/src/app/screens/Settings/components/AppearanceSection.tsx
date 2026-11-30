@@ -1,6 +1,8 @@
 import { useLingui } from "@lingui/react/macro";
-import { Languages, Palette } from "lucide-react";
+import { Languages, Palette, Rows3 } from "lucide-react";
 import { useState } from "react";
+import { useCan, usePlatform } from "../../../../context/PlatformContext";
+import { isAutofillDensity, usePrefs } from "../../../../hooks/usePrefs";
 import {
 	activateLocale,
 	chosenLanguage,
@@ -14,9 +16,12 @@ import { SelectField } from "../../../components/ui/select-field";
 import { type ThemeMode, useTheme } from "../../../hooks/useTheme";
 import { Row, Section } from "./primitives";
 
-/** Appearance (theme and language). Shown under the General tab. */
+/** Appearance (theme, language, and the in-page menu's row density). Shown under the General tab. */
 export function AppearanceSection() {
 	const { themeMode, setThemeMode } = useTheme();
+	const { prefs, update } = usePrefs();
+	const { shell } = usePlatform();
+	const hasAutofillToggle = useCan("autofillToggle");
 	const { t } = useLingui();
 	const [language, setLanguage] = useState<Locale | "system">(() => chosenLanguage() ?? "system");
 
@@ -67,6 +72,31 @@ export function AppearanceSection() {
 					</SelectField>
 				</div>
 			</Row>
+			{hasAutofillToggle && (
+				<Row
+					icon={<Rows3 className="w-4 h-4 text-primary" />}
+					title={t`Autofill menu rows`}
+					subtitle={t`Comfortable gives each login two lines; compact fits more.`}
+				>
+					<div className="w-44">
+						<SelectField
+							label={t`Rows`}
+							value={prefs.autofillDensity}
+							onChange={(e) => {
+								const next = e.target.value;
+								if (!isAutofillDensity(next)) return;
+								void (async () => {
+									await update("autofillDensity", next);
+									await shell.setAutofillDensity?.(next);
+								})();
+							}}
+						>
+							<option value="compact">{t`Compact`}</option>
+							<option value="comfortable">{t`Comfortable`}</option>
+						</SelectField>
+					</div>
+				</Row>
+			)}
 		</Section>
 	);
 }

@@ -1440,11 +1440,11 @@ msgstr "Color"
 msgid "Combine into one"
 msgstr "Combine into one"
 
-#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Comfortable"
 msgstr "Comfortable"
 
-#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Comfortable gives each login two lines; compact fits more."
 msgstr "Comfortable gives each login two lines; compact fits more."
 
@@ -1456,7 +1456,7 @@ msgstr "Coming soon"
 msgid "Comma (,)"
 msgstr "Comma (,)"
 
-#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Compact"
 msgstr "Compact"
 
@@ -2100,7 +2100,7 @@ msgstr "Downloading…"
 msgid "Downloads and restarts Bramble. Your vault is untouched."
 msgstr "Downloads and restarts Bramble. Your vault is untouched."
 
-#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Autofill menu rows"
 msgstr "Autofill menu rows"
 
@@ -4240,7 +4240,7 @@ msgstr "Rotation failed and nothing was changed. Unlock and try again."
 #~ msgid "Runs on schedule even while Bramble is locked"
 #~ msgstr "Runs on schedule even while Bramble is locked"
 
-#: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Rows"
 msgstr "Rows"
 

@@ -7,7 +7,6 @@ import {
 	Lock,
 	MousePointerClick,
 	Power,
-	Rows3,
 	ShieldCheck,
 	SlidersHorizontal,
 	TextCursorInput,
@@ -17,12 +16,7 @@ import {
 import { useEffect, useState } from "react";
 import { useCan, usePlatform } from "../../../../context/PlatformContext";
 import { useAutostart } from "../../../../hooks/useAutostart";
-import {
-	type AutofillTrigger,
-	isAutofillDensity,
-	isAutofillTrigger,
-	usePrefs,
-} from "../../../../hooks/usePrefs";
+import { type AutofillTrigger, isAutofillTrigger, usePrefs } from "../../../../hooks/usePrefs";
 import { useVaultActions } from "../../../../hooks/useVault";
 import { useVaultRegistry } from "../../../../hooks/useVaultRegistry";
 import { parseVaultColor } from "../../../../vault/vault-colors";
@@ -422,34 +416,6 @@ export function GeneralSection() {
 				</Row>
 			)}
 
-			{/* The row layout describes the in-page dropdown, so it follows the same gate as the
-			    trigger row above: nothing to lay out on platforms without page autofill, or with
-			    the feature switched off. */}
-			{hasAutofillToggle && prefs.autofillEnabled && (
-				<Row
-					icon={<Rows3 className="w-4 h-4 text-primary" />}
-					title={t`Autofill menu rows`}
-					subtitle={t`Comfortable gives each login two lines; compact fits more.`}
-				>
-					<div className="w-44">
-						<SelectField
-							label={t`Rows`}
-							value={prefs.autofillDensity}
-							onChange={(e) => {
-								const next = e.target.value;
-								if (!isAutofillDensity(next)) return;
-								void (async () => {
-									await update("autofillDensity", next);
-									await shell.setAutofillDensity?.(next);
-								})();
-							}}
-						>
-							<option value="compact">{t`Compact`}</option>
-							<option value="comfortable">{t`Comfortable`}</option>
-						</SelectField>
-					</div>
-				</Row>
-			)}
 			{/* The extensions' corner card, or Android's own save prompt. */}
 			{canSaveCapture && (
 				<Row

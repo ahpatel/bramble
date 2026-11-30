@@ -9,14 +9,25 @@ import { AppearanceSection } from "./AppearanceSection";
 
 // #163: the UI language, chosen apart from the device's.
 
-const h = vi.hoisted(() => ({ activated: [] as string[] }));
+const h = vi.hoisted(() => ({
+	activated: [] as string[],
+	update: vi.fn(async () => {}),
+}));
 vi.mock("../../../../i18n", async (importOriginal) => ({
 	...(await importOriginal<typeof import("../../../../i18n")>()),
 	activateLocale: async (locale: string) => void h.activated.push(locale),
 	systemLocaleTag: () => "de-DE",
 }));
+vi.mock("../../../../hooks/usePrefs", () => ({
+	usePrefs: () => ({
+		prefs: { autofillDensity: "comfortable" },
+		loaded: true,
+		update: h.update,
+	}),
+	isAutofillDensity: (value: unknown) => value === "compact" || value === "comfortable",
+}));
 
-const platform = { shell: {} } as unknown as Platform;
+const platform = { target: "chromium", shell: {} } as unknown as Platform;
 
 function mount() {
 	return render(
@@ -44,6 +55,7 @@ afterEach(() => {
 	cleanup();
 	localStorage.clear();
 	h.activated = [];
+	h.update.mockClear();
 });
 
 describe("AppearanceSection language", () => {
@@ -70,5 +82,16 @@ describe("AppearanceSection language", () => {
 		fireEvent.change(language(), { target: { value: "system" } });
 		expect(h.activated).toEqual(["de"]);
 		expect(localStorage.getItem("bramble-language")).toBeNull();
+	});
+});
+
+describe("AppearanceSection autofill menu rows", () => {
+	it("shows the row setting with comfortable as the default", () => {
+		mount();
+		const rows = screen.getByLabelText("Rows") as HTMLSelectElement;
+		expect(rows.value).toBe("comfortable");
+
+		fireEvent.change(rows, { target: { value: "compact" } });
+		expect(h.update).toHaveBeenCalledWith("autofillDensity", "compact");
 	});
 });
