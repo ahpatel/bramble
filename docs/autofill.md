@@ -455,10 +455,11 @@ assuming it, and "Change" opens that page where the browser allows it.
 A command is a genuine user gesture, so it fills directly instead of opening the list. Only the
 frame with a focused candidate field acts; every other frame ignores the message, which is what
 keeps a tab-wide message from filling a form nobody is looking at. The field itself is page-chosen,
-though, so a cycle fill only goes to a rendered field the page model itself placed: a script-focused
-box that merely claims a password type is not a sink the chord can be steered into. The first press
-fills the first entry, the next advances and wraps, and the sequence resets when the field or the
-match set changes or after six seconds. The pick still goes through `AUTOFILL_SELECT`, so the
+though, so a cycle fill only goes to a rendered, on-screen field the page model itself placed: a
+script-focused box that merely claims a password type, or a real login input the page has parked
+off-screen and focused with `preventScroll`, is not a sink the chord can be steered into. The first
+press fills the first entry, the next advances and wraps, and the sequence resets when the field or
+the match set changes or after six seconds. The pick still goes through `AUTOFILL_SELECT`, so the
 background re-checks the verified page origin before returning a login's secrets. A chip extends
 from the mark with `2/3` and the entry name, then fades out, so a press names what it took. The
 chip lives in the same page-side host as the mark: an overlay with `pointer-events: none` can hide

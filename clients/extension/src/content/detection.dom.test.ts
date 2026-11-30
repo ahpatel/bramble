@@ -14,6 +14,7 @@ import {
 	hasInteractiveCaptcha,
 	isAutofillCandidate,
 	isCardField,
+	isOnScreen,
 	matchesField,
 	otpInputs,
 } from "./detection";
@@ -24,6 +25,42 @@ function loadHTML(html: string): void {
 
 beforeEach(() => {
 	document.body.innerHTML = "";
+});
+
+describe("isOnScreen", () => {
+	function box(left: number, top: number, width = 200, height = 30): HTMLElement {
+		const el = document.createElement("input");
+		el.getBoundingClientRect = () =>
+			({
+				x: left,
+				y: top,
+				left,
+				top,
+				width,
+				height,
+				right: left + width,
+				bottom: top + height,
+				toJSON: () => ({}),
+			}) as DOMRect;
+		return el;
+	}
+
+	it("accepts a field inside the viewport", () => {
+		expect(isOnScreen(box(20, 20))).toBe(true);
+	});
+
+	it("refuses a field parked past the left edge", () => {
+		expect(isOnScreen(box(-9999, 0))).toBe(false);
+	});
+
+	it("refuses a field below the fold", () => {
+		expect(isOnScreen(box(20, 800))).toBe(false);
+	});
+
+	it("counts only the part of the box that is inside the viewport", () => {
+		expect(isOnScreen(box(-195, 20))).toBe(false);
+		expect(isOnScreen(box(-180, 20))).toBe(true);
+	});
 });
 
 describe("detectLoginFields — happy path", () => {

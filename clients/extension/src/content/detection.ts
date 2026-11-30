@@ -1061,6 +1061,16 @@ export function isRendered(el: Element): boolean {
 	return isVisibleCss(el);
 }
 
+/** At least a 10px square of the element's box is inside the viewport. A page can focus a field it
+ *  parked off-screen (`focus({ preventScroll: true })`); a keyboard fill must not follow the focus
+ *  there. */
+export function isOnScreen(el: Element): boolean {
+	const rect = el.getBoundingClientRect();
+	const width = Math.min(rect.right, window.innerWidth) - Math.max(rect.left, 0);
+	const height = Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, 0);
+	return width >= 10 && height >= 10;
+}
+
 /**
  * True while `el` is still something the picker can hang off: attached to this document,
  * occupying a layout box, and visible. A field that was unmounted (an SPA route change, a

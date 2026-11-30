@@ -19,6 +19,7 @@ import {
 	deepActiveElement,
 	hasInteractiveCaptcha,
 	isCandidate,
+	isOnScreen,
 	isRendered,
 	kindOf,
 	pageUsesShadowDom,
@@ -957,8 +958,9 @@ function cycleAutofill(back: boolean): void {
 	// The chord is a genuine user gesture, but the field it lands in is page-chosen: `kindOf`
 	// claims any password input, so a script-focused hidden box would otherwise be a fill sink
 	// the page can read. Only a rendered field the model itself placed may receive a fill, the
-	// same bar the fill-login command uses.
-	if (!field || !isRendered(field) || !isModelledField(field)) return;
+	// same bar the fill-login command uses. It must also be on screen: the page can focus a login
+	// box it parked off-screen with `preventScroll`, and the user cannot see what gets filled.
+	if (!field || !isRendered(field) || !isOnScreen(field) || !isModelledField(field)) return;
 	if (cachedResult?.locked) {
 		showLockedPicker(field, cachedResult.hasPotentialMatch);
 		return;
@@ -1133,7 +1135,7 @@ function loginTarget(): HTMLInputElement | undefined {
 	const fields = getPageFields().login;
 	return [focusedCandidate(), fields.username, fields.password].find(
 		(field): field is HTMLInputElement =>
-			!!field && isRendered(field) && currentTargetKind(field) === "login",
+			!!field && isRendered(field) && isOnScreen(field) && currentTargetKind(field) === "login",
 	);
 }
 
@@ -1162,7 +1164,7 @@ async function fillFromShortcut(): Promise<void> {
 	if (!document.hasFocus() || deepActiveElement() instanceof HTMLIFrameElement) return;
 	invalidatePageFields();
 	const focused = focusedCandidate();
-	if (focused && currentTargetKind(focused) === "otp") {
+	if (focused && currentTargetKind(focused) === "otp" && isOnScreen(focused)) {
 		const [first] = (await freshMatches(true)) ?? [];
 		if (first) fillAndReport(focused, first.id, first.name, { otpOnly: true });
 		return;

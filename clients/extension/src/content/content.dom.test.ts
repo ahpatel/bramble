@@ -1052,6 +1052,34 @@ describe("content: direct select response binding", () => {
 		expect(fillForm).not.toHaveBeenCalled();
 	});
 
+	it("ignores a modeled field the page parked off-screen", () => {
+		// Same shape as the decoy above, but the field is in the model: the page puts the real
+		// login form at left:-9999px and focuses it with preventScroll. A page-side size/style
+		// check passes; the user sees nothing. The command must refuse to ask for the secret.
+		const user = document.getElementById("user") as HTMLInputElement;
+		user.getBoundingClientRect = () =>
+			({
+				x: -9999,
+				y: 0,
+				left: -9999,
+				top: 0,
+				width: 200,
+				height: 30,
+				right: -9799,
+				bottom: 30,
+				toJSON: () => ({}),
+			}) as DOMRect;
+		user.focus();
+		send({
+			type: "AUTOFILL_MATCHES",
+			payload: result({ logins: [{ id: "1", name: "Example", secondary: "me" }] }),
+		});
+		send({ type: "AUTOFILL_CYCLE", payload: { back: false } });
+
+		expect(pendingSelectResponses).toHaveLength(0);
+		expect(fillForm).not.toHaveBeenCalled();
+	});
+
 	it("makes a late direct response inert after the anchor is replaced", () => {
 		const user = document.getElementById("user") as HTMLInputElement;
 		user.focus();
@@ -2055,6 +2083,34 @@ describe("content: the fill shortcut", () => {
 		expect(await press("zed's")).toBe("3");
 		safeRequest.mockClear();
 		expect(await press("nobody")).toBe("1");
+	});
+
+	it("does not fill a login form the page parked off-screen", async () => {
+		// The page can put the real form at left:-9999px and call focus({ preventScroll: true }).
+		// A size/style check passes; the user sees nothing. The shortcut must not ask for a secret.
+		for (const id of ["user", "pass"]) {
+			const field = document.getElementById(id) as HTMLInputElement;
+			field.getBoundingClientRect = () =>
+				({
+					x: -9999,
+					y: 0,
+					left: -9999,
+					top: 0,
+					width: 200,
+					height: 24,
+					right: -9799,
+					bottom: 24,
+					toJSON: () => ({}),
+				}) as DOMRect;
+		}
+		invalidatePageFields();
+
+		send({ type: "AUTOFILL_SHORTCUT" });
+		await Promise.resolve();
+
+		expect(
+			safeRequest.mock.calls.some(([m]) => (m as { type?: string }).type === "AUTOFILL_SELECT"),
+		).toBe(false);
 	});
 });
 
