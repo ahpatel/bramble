@@ -864,7 +864,7 @@ function iframeShow(field: HTMLInputElement, render: IframeRender): void {
 /** Gate for anything that fills: a click must also have waited out EARLY_CLICK_MS. */
 function pickAllowed(host: HTMLElement | null, pointer: unknown): boolean {
 	if (pointer === true && clickIsEarly()) return false;
-	return hostIsTrustworthy(host);
+	return !!host && hostIsTrustworthy(host);
 }
 
 // --- The visible host (shadow or iframe), positioning, and dismissal ---

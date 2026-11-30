@@ -140,8 +140,8 @@ type ActiveFill = {
 	target: HTMLInputElement;
 	targetKind: TargetKind;
 	// Whether a successful login fill should re-query behind the scenes. A pick from the menu
-	// does, so the next open leads with the login just used; a rapid keyboard cycle does not,
-	// because reordering the list under the cycle would make the next press repeat an entry.
+	// does, so the next open leads with the login just used; a launch fill does not, because the
+	// page is not there to show the reordered list.
 	refresh: boolean;
 	/** A launch claim, which nobody clicked for, so a page script moving focus doesn't cancel it. */
 	launch?: boolean;
@@ -872,7 +872,6 @@ function selectMatch(
 	otpOnly = false,
 	into: HTMLInputElement | null = anchorField(),
 	pageIsLive: () => boolean = documentIsActive,
-	opts?: { refresh?: boolean },
 ): Promise<boolean> {
 	const target = into;
 	const targetKind = target ? currentTargetKind(target) : null;
@@ -885,7 +884,7 @@ function selectMatch(
 	const intent: ActiveFill = {
 		target,
 		targetKind,
-		refresh: opts?.refresh !== false,
+		refresh: true,
 	};
 	cancelFill();
 	activeFill = intent;
@@ -1842,9 +1841,8 @@ try {
 		}
 
 		if (message?.type === "AUTOFILL_SHORTCUT") {
-			// The fill shortcut (#215). Like the cycle command it reaches every frame; only the
-			// focused one answers, and it asks the background fresh so the shortcut works even with
-			// page autofill switched off.
+			// The fill shortcut (#215). It reaches every frame; only the focused one answers, and it
+			// asks the background fresh so the shortcut works even with page autofill switched off.
 			void fillFromShortcut();
 			sendResponse({ ok: true });
 			return false;

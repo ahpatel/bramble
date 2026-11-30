@@ -171,29 +171,16 @@ describe("affordance: the in-field mark", () => {
 });
 
 describe("affordance: the pick chip", () => {
-	it("reports a cycle as a language-neutral counter plus the entry name", () => {
-		const field = input();
-		mod.affordance.flash(field, "Work account", "2/3");
-
-		expect(part(".pick").classList.contains("show")).toBe(true);
-		expect(part(".pick-n").textContent).toBe("2/3");
-		expect(part(".pick-name").textContent).toBe("Work account");
-
-		vi.advanceTimersByTime(5000);
-		expect(part(".pick").classList.contains("show")).toBe(false);
-	});
-
-	it("leaves the counter blank for a plain confirmation", () => {
+	it("shows the entry name", () => {
 		const field = input();
 		mod.affordance.flash(field, "Work account");
-		expect(part(".pick-n").textContent).toBe("");
 		expect(part(".pick-name").textContent).toBe("Work account");
 	});
 
 	it("still shows the chip in shortcut-only mode, then tears the invisible host down", () => {
 		const field = input();
 		mod.affordance.setMarkAllowed(false);
-		mod.affordance.flash(field, "Work account", "1/2");
+		mod.affordance.flash(field, "Work account");
 
 		const host = root().host as HTMLElement;
 		expect(part(".pick").classList.contains("show")).toBe(true);

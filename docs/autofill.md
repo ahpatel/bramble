@@ -255,9 +255,8 @@ closed shadow root, so the page cannot read how many accounts match it.
 
 The entry name is never a tooltip under the input. On a pick, the mark grows a small chip to its
 left with the entry name, holds it for 2s, then scrolls it into the berry over another 2s and hides.
-The chip borrows the field's ink and font, so it reads as part of the form. A keyboard cycle uses
-the same chip without the 2s slide: a short hold and a 160ms fade, because the cycle is a repeated
-shortcut. With `prefers-reduced-motion` the 2s read is kept but the exit is a 200ms fade in place.
+The chip borrows the field's ink and font, so it reads as part of the form. With
+`prefers-reduced-motion` the 2s read is kept but the exit is a 200ms fade in place.
 
 The mark's 26px zone stays live on the field itself, not only on the host element. A click in
 that zone opens the field's list even when the host is not over it at that instant: the menu is
@@ -374,13 +373,8 @@ Security and lifetime:
 - It is scoped to the active vault (`vaultId`) and cleared with the index on lock. The map is capped
   at 100 sites (oldest write evicted) and expires after 30 days; the browser session usually ends
   first.
-- A menu pick refreshes the query after the fill so the next open leads with the picked login. A
-  rapid keyboard cycle does **not** refresh (`selectMatch(..., { refresh: false })`): reordering the
-  list under the cycle would make the next press repeat the entry just filled. The carry is still
-  recorded and lands on the next natural query.
-
-The cycle reads the same ordered list as the menu, so the first shortcut press starts with the
-site's last-used login.
+- A menu pick refreshes the query after the fill so the next open leads with the picked login. The
+  carry is still recorded and lands on the next natural query.
 
 ### Placement and height
 
@@ -1018,7 +1012,7 @@ legibly sized, opaque (counting ancestors), unclipped, and not overlaid
 fallback too, which a page can force by keeping the iframe from loading.
 
 Two more gates apply to **clicks** only. Keyboard picks (↓ then Enter in the
-focused field, or the cycle command) are deliberate and skip both:
+focused field) are deliberate and skip both:
 
 - **Early clicks.** A click is dropped until the picker has sat still for 500 ms,
   and the clock restarts whenever it appears, un-hides or moves. A page that can

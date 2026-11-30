@@ -181,8 +181,7 @@ Two consequences worth stating, because both have been got wrong:
 - **Affordance**: the module and host that own the mark, hint and chip.
   Use "mark" for the visible berry and "affordance" for the code seam.
 - **Pick chip**: the entry-name confirmation that grows from the mark. A pick holds
-  it for 2s and slides it into the berry over another 2s; a keyboard cycle holds it
-  for 800ms and fades over 160ms.
+  it for 2s and slides it into the berry over another 2s.
 - **Trigger mode**: `pref.autofillTrigger`, the Settings choice of how the list is
   reached: `icon` draws the mark and nothing else, `focus` opens the list on focus,
   and `shortcut` draws nothing and leaves the browser command as the only path.

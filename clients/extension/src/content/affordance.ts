@@ -13,7 +13,6 @@ let markEl: HTMLButtonElement | null = null;
 let countEl: HTMLElement | null = null;
 let pickEl: HTMLElement | null = null;
 let pickChipEl: HTMLElement | null = null;
-let pickNumEl: HTMLElement | null = null;
 let pickNameEl: HTMLElement | null = null;
 let liveEl: HTMLElement | null = null;
 let hintEl: HTMLElement | null = null;
@@ -193,7 +192,6 @@ const STYLE = `
 		white-space: nowrap;
 		box-shadow: 0 2px 8px -4px rgba(0, 0, 0, 0.25);
 	}
-	.pick-n { color: currentColor; font-weight: 500; font-variant-numeric: tabular-nums; flex: none; }
 	.pick-name { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 	/* The live region is the announcement; the chip is visual only. Closed shadow root, so the
 	   page cannot read the entry name it carries. */
@@ -245,7 +243,7 @@ const STYLE = `
 		.mark, .hint.show { animation: none; }
 	}
 	@media (forced-colors: active) {
-		.mark, .count, .pick-n, .pick-name, .hint { color: ButtonText; }
+		.mark, .count, .pick-name, .hint { color: ButtonText; }
 		.pick-chip { background: ButtonFace; border-color: ButtonText; box-shadow: none; }
 		.hint { background: Canvas; color: CanvasText; border-color: ButtonText; }
 	}
@@ -269,7 +267,7 @@ function ensureHost(): ShadowRoot | null {
 	shadow.innerHTML = `<style>${STYLE}</style>
 		<div class="wrap">
 			<button class="mark" type="button" tabindex="-1">${BERRY_SVG}<span class="count" aria-hidden="true"></span></button>
-			<span class="pick" aria-hidden="true"><span class="pick-chip"><span class="pick-n"></span><span class="pick-name"></span></span></span>
+			<span class="pick" aria-hidden="true"><span class="pick-chip"><span class="pick-name"></span></span></span>
 			<span class="live" role="status" aria-live="polite" aria-atomic="true"></span>
 			<div class="hint" aria-hidden="true">${BERRY_SVG}<span class="hint-text"></span></div>
 		</div>`;
@@ -281,7 +279,6 @@ function ensureHost(): ShadowRoot | null {
 	countEl = shadow.querySelector<HTMLElement>(".count");
 	pickEl = shadow.querySelector<HTMLElement>(".pick");
 	pickChipEl = shadow.querySelector<HTMLElement>(".pick-chip");
-	pickNumEl = shadow.querySelector<HTMLElement>(".pick-n");
 	pickNameEl = shadow.querySelector<HTMLElement>(".pick-name");
 	liveEl = shadow.querySelector<HTMLElement>(".live");
 	hintEl = shadow.querySelector<HTMLElement>(".hint");
@@ -316,7 +313,6 @@ function destroyHost(): void {
 	countEl = null;
 	pickEl = null;
 	pickChipEl = null;
-	pickNumEl = null;
 	pickNameEl = null;
 	liveEl = null;
 	hintEl = null;
@@ -413,9 +409,6 @@ const PICK_ENTER_MS = 100;
 // Deliberately slow: the entry name is a confirmation the user reads, not a transient toast.
 const PICK_EXIT_MS = 2000;
 const PICK_HOLD_MS = 2000;
-// A keyboard cycle repeats rapidly, so it gets a short hold and a fade, not the 2s slide.
-const CYCLE_HOLD_MS = 800;
-const CYCLE_EXIT_MS = 160;
 // Reduced motion keeps the 2s read but replaces the 2s fade with a short one.
 const REDUCED_EXIT_MS = 200;
 
@@ -431,10 +424,6 @@ function clearPick(): void {
 	pickEl?.classList.remove("show");
 	if (pickChipEl) pickChipEl.style.transform = "";
 	if (pickNameEl) pickNameEl.textContent = "";
-	if (pickNumEl) {
-		pickNumEl.textContent = "";
-		pickNumEl.hidden = true;
-	}
 }
 
 function clearHint(): void {
@@ -631,38 +620,26 @@ function showHint(text: string): void {
 /**
  * The entry name as an extension of the mark: it extends out of the berry, holds, then scrolls
  * back into it and hides. Transform only, so the field's own text and the menu are untouched.
- *
- * `quick` is the keyboard cycle's variant: a short hold and a plain fade, because the cycle is a
- * repeated shortcut and the 2s slide would be motion on a high-frequency action. The mouse/Enter
- * pick keeps the deliberate 2s hold + 2s slide the design asks for.
  */
-function flash(
-	next: HTMLInputElement,
-	name: string,
-	counter?: string,
-	opts?: { quick?: boolean },
-): void {
+function flash(next: HTMLInputElement, name: string): void {
 	if (!attach(next)) return;
-	if (!pickEl || !pickChipEl || !pickNumEl || !pickNameEl) return;
+	if (!pickEl || !pickChipEl || !pickNameEl) return;
 	clearHint();
 	clearPick();
-	pickNumEl.textContent = counter ?? "";
-	pickNumEl.hidden = !counter;
 	pickNameEl.textContent = name;
 	pickEl.classList.add("show");
 	// The live region is the screen-reader confirmation; the chip is the visual one.
-	announce(counter ? `${counter} ${name}` : name);
-	const quick = opts?.quick === true;
+	announce(name);
 	const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true;
 	const shift =
 		window.getComputedStyle(pickChipEl).getPropertyValue("--pick-shift").trim() || "100%";
-	const enter = quick || reduced ? 0 : PICK_ENTER_MS;
-	const hold = quick ? CYCLE_HOLD_MS : PICK_HOLD_MS;
-	const exit = quick ? CYCLE_EXIT_MS : reduced ? REDUCED_EXIT_MS : PICK_EXIT_MS;
+	const enter = reduced ? 0 : PICK_ENTER_MS;
+	const hold = PICK_HOLD_MS;
+	const exit = reduced ? REDUCED_EXIT_MS : PICK_EXIT_MS;
 	const total = enter + hold + exit;
 	if (typeof pickChipEl.animate === "function") {
-		if (quick || reduced) {
-			// No slide: a hold, then a short fade. Reduced motion keeps the 2s read, not the 2s fade.
+		if (reduced) {
+			// No slide: keep the 2s read, then a short fade.
 			pickAnim = pickChipEl.animate(
 				[{ opacity: 1 }, { opacity: 1, offset: (enter + hold) / total }, { opacity: 0 }],
 				{ duration: total, easing: "ease-out", fill: "forwards" },
