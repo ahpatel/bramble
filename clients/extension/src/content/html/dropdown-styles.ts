@@ -50,6 +50,7 @@ export const dropdownStyles = html`
 				   and the value used when no position has been written yet. */
 				max-height: var(--tp-max-height, 380px);
 				overflow-y: auto;
+				overscroll-behavior: contain;
 				margin: 0;
 				padding: 4px;
 				box-sizing: border-box;
@@ -78,6 +79,7 @@ export const dropdownStyles = html`
 				gap: 10px;
 				border-radius: max(0px, calc(var(--tp-radius) - 4px));
 				transition: background 0.1s ease;
+				-webkit-tap-highlight-color: transparent;
 			}
 			@media (hover: hover) and (pointer: fine) {
 				.tp-item:hover {
@@ -165,9 +167,13 @@ export const dropdownStyles = html`
 			.tp-trail > * {
 				grid-area: 1 / 1;
 			}
-			.tp-item:hover .tp-badge,
 			.tp-item.tp-active .tp-badge {
 				opacity: 0;
+			}
+			@media (hover: hover) and (pointer: fine) {
+				.tp-item:hover .tp-badge {
+					opacity: 0;
+				}
 			}
 			/* Compact rows are one line: a text badge ("Hier verwendet", 102px) leaves the name
 			   almost nothing at 320px. A dot keeps the meaning (and the title/accessible text)
@@ -202,11 +208,17 @@ export const dropdownStyles = html`
 				pointer-events: auto;
 				color: var(--tp-foreground);
 			}
-			.tp-item:hover .tp-open,
 			.tp-item.tp-active .tp-open {
 				opacity: 1;
 				pointer-events: auto;
 				transition-delay: 0.04s;
+			}
+			@media (hover: hover) and (pointer: fine) {
+				.tp-item:hover .tp-open {
+					opacity: 1;
+					pointer-events: auto;
+					transition-delay: 0.04s;
+				}
 			}
 			@media (hover: hover) and (pointer: fine) {
 				.tp-item:hover .tp-open {
@@ -244,6 +256,27 @@ export const dropdownStyles = html`
 			}
 			@media (hover: hover) and (pointer: fine) {
 				.tp-item:hover .tp-launch {
+					color: var(--tp-foreground);
+				}
+			}
+			.tp-new-login {
+				display: flex;
+				align-items: center;
+				gap: 6px;
+				width: 100%;
+				padding: 6px 12px;
+				border: 0;
+				border-top: 1px solid var(--tp-border);
+				background: none;
+				color: var(--tp-muted);
+				font: inherit;
+				font-size: 12px;
+				text-align: left;
+				cursor: pointer;
+				-webkit-tap-highlight-color: transparent;
+			}
+			@media (hover: hover) and (pointer: fine) {
+				.tp-new-login:hover {
 					color: var(--tp-foreground);
 				}
 			}

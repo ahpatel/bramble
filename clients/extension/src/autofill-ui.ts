@@ -187,6 +187,7 @@ const STYLE = `
 				text-indent: 0;
 				max-height: 380px;
 				overflow-y: auto;
+				overscroll-behavior: contain;
 				margin: 0;
 				padding: 4px;
 				box-sizing: border-box;
@@ -209,6 +210,7 @@ const STYLE = `
 				gap: 10px;
 				border-radius: max(0px, calc(var(--tp-radius) - 4px));
 				transition: background 0.1s ease;
+				-webkit-tap-highlight-color: transparent;
 			}
 			@media (hover: hover) and (pointer: fine) {
 				.tp-item:hover {
@@ -296,9 +298,13 @@ const STYLE = `
 			.tp-trail > * {
 				grid-area: 1 / 1;
 			}
-			.tp-item:hover .tp-badge,
 			.tp-item.tp-active .tp-badge {
 				opacity: 0;
+			}
+			@media (hover: hover) and (pointer: fine) {
+				.tp-item:hover .tp-badge {
+					opacity: 0;
+				}
 			}
 			/* Compact rows are one line: a text badge ("Hier verwendet", 102px) leaves the name
 			   almost nothing at 320px. A dot keeps the meaning (and the title/accessible text)
@@ -333,11 +339,17 @@ const STYLE = `
 				pointer-events: auto;
 				color: var(--tp-foreground);
 			}
-			.tp-item:hover .tp-open,
 			.tp-item.tp-active .tp-open {
 				opacity: 1;
 				pointer-events: auto;
 				transition-delay: 0.04s;
+			}
+			@media (hover: hover) and (pointer: fine) {
+				.tp-item:hover .tp-open {
+					opacity: 1;
+					pointer-events: auto;
+					transition-delay: 0.04s;
+				}
 			}
 			@media (hover: hover) and (pointer: fine) {
 				.tp-item:hover .tp-open {
@@ -413,9 +425,12 @@ const STYLE = `
 				font-size: 12px;
 				text-align: left;
 				cursor: pointer;
+				-webkit-tap-highlight-color: transparent;
 			}
-			.tp-new-login:hover {
-				color: var(--tp-foreground);
+			@media (hover: hover) and (pointer: fine) {
+				.tp-new-login:hover {
+					color: var(--tp-foreground);
+				}
 			}
 			.tp-regenerate {
 				margin-left: auto;

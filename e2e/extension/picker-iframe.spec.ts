@@ -265,6 +265,13 @@ test("keyboard nav drives the iframe: Down highlights, Enter fills, Escape dismi
 	const frame = await openPickerIframe(page, "#user");
 	const row = frame.locator("[data-entry-id]");
 	await expect(row).toBeVisible({ timeout: 10_000 });
+	// The menu is its own scroll container; past its end the page behind must not scroll.
+	expect(
+		await frame.evaluate(() => {
+			const list = document.querySelector(".tp-list");
+			return list ? getComputedStyle(list).overscrollBehaviorY : null;
+		}),
+	).toBe("contain");
 	await expect(row).not.toHaveClass(/tp-active/);
 
 	// Escape closes it without filling, and leaves the page field focused.

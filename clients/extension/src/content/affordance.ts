@@ -126,6 +126,7 @@ const STYLE = `
 		color: var(--mark-ink, #4b5563);
 		transition: transform 120ms var(--ease-out), background 120ms var(--ease-out);
 		animation: tp-mark-in 0.14s var(--ease-out) both;
+		-webkit-tap-highlight-color: transparent;
 	}
 	.mark:focus-visible { outline: none; }
 	/* The rest opacity is on the glyph, not the button: the 8.5px count inside it stays at full
