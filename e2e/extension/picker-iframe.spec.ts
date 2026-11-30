@@ -277,6 +277,9 @@ test("keyboard nav drives the iframe: Down highlights, Enter fills, Escape dismi
 	await expect(row).toBeVisible({ timeout: 10_000 });
 	await page.keyboard.press("ArrowDown");
 	await expect(row).toHaveClass(/tp-active/);
+	// The active row must look active, not just carry the class: a keyboard user has no hover.
+	const background = () => row.evaluate((el) => getComputedStyle(el).backgroundColor);
+	expect(await background()).not.toBe("rgba(0, 0, 0, 0)");
 	await page.keyboard.press("Enter");
 	await expect(page.locator("#user")).toHaveValue("alice@example.com", { timeout: 10_000 });
 	await expect(page.locator("#pass")).toHaveValue("s3cr3t-pw-01");

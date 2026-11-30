@@ -215,6 +215,10 @@ const STYLE = `
 					background: color-mix(in oklab, var(--tp-foreground) 7%, transparent);
 				}
 			}
+			/* Keyboard navigation has no hover to lean on: the active row gets the same wash. */
+			.tp-item.tp-active {
+				background: color-mix(in oklab, var(--tp-foreground) 7%, transparent);
+			}
 			/* One monogram treatment, tinted from the field's own ink: the avatar the vault list
 			   draws. A per-entry colour put nine fixed hues on a menu that otherwise borrows the
 			   site's palette, and the initials already identify the row. */
