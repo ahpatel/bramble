@@ -428,8 +428,8 @@ export function GeneralSection() {
 			{hasAutofillToggle && prefs.autofillEnabled && (
 				<Row
 					icon={<Rows3 className="w-4 h-4 text-primary" />}
-					title={t`Dropdown rows`}
-					subtitle={t`Comfortable gives each saved login the full row for its title, so a long name stays readable, with the username on the next line. Compact fits more rows.`}
+					title={t`Autofill menu rows`}
+					subtitle={t`Comfortable gives each login two lines; compact fits more.`}
 				>
 					<div className="w-44">
 						<SelectField
