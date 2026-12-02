@@ -779,14 +779,30 @@ function render(
  *  list's own border: a viewport sized exactly to the border-box clips that last pixel at some
  *  device pixel ratios, which reads as a missing bottom border. */
 const BOTTOM_INSET = 2;
+/** A reopen can measure the list before its iframe is shown. Ten frames is well past that. */
+const MAX_HEIGHT_RETRIES = 10;
 let lastReportedHeight = -1;
+let heightRetries = 0;
 function reportHeight(): void {
 	// A timer, not rAF: the iframe is 0px tall until this first report, and a zero-height frame
 	// can have its animation frames throttled, so the report that gives it a height would never
 	// run. A 0ms timer runs after layout and gives the frame its first height.
 	setTimeout(() => {
 		const list = document.body.querySelector(".tp-list");
-		const height = list ? Math.ceil(list.getBoundingClientRect().height) + BOTTOM_INSET : 0;
+		if (!list) return;
+		const measured = Math.ceil(list.getBoundingClientRect().height);
+		// The host can still be hidden for this first timer (a reopen, for example). A zero
+		// reading is not the menu's height: wait for the next frame instead of publishing the
+		// inset as a 2px menu. Stop after a few frames rather than retry forever on an empty list.
+		if (measured === 0) {
+			if (heightRetries < MAX_HEIGHT_RETRIES) {
+				heightRetries += 1;
+				requestAnimationFrame(reportHeight);
+			}
+			return;
+		}
+		heightRetries = 0;
+		const height = measured + BOTTOM_INSET;
 		// The host re-posts its gap cap on every height report. Without this dedupe that becomes
 		// cap -> report -> cap, a loop for as long as the menu is open.
 		if (height === lastReportedHeight) return;
