@@ -12,13 +12,10 @@ any other way. When anything differs, the check fails in public.
 
 It detects; it does not prevent. And Cloudflare stays trusted: see "What it does not cover".
 
-**Status:** built 2026-12-01. Neither workflow has run yet: both wait for the tokens in "Setting it
-up". Until each service's first deploy through the workflow, its check fails, because the version
-live now was deployed by hand and names no commit. Both were checked by hand the same way, and are
-builds of this repository byte for byte: the mailbox of `86c3012d` (`index.js` SHA-256
-`c40488c7…`), the relay of `72a8244f` (`ae1d0f36…`). The relay's first deploy through the workflow
-also changes its NIP-11 document's `software` link to `bramble-sh/bramble` (`30a62be5`) and turns
-off its preview URLs.
+**Status:** running since 2026-12-02. Both services were first deployed through the workflow from
+`dc235136`: the mailbox as version `241fbec6` (`index.js` SHA-256 `9108db3c…`), the relay as
+`99b2ac26` (`1bde7f19…`). Before that, each was deployed by hand, and checked by hand to be a build
+of this repository byte for byte: the mailbox of `86c3012d`, the relay of `72a8244f`.
 
 ## What is at stake
 
@@ -45,7 +42,8 @@ file, forge a message or add a device. What rests on trust is how each treats me
    builds again (no cache), attests the bundle's provenance (a GitHub attestation, so the digest is
    also in Sigstore's public log), applies the mailbox's D1 migrations, and deploys with the
    commit as the version's tag and the run as its message;
-4. reads back what Cloudflare now serves and requires it to be the attested bundle.
+4. reads back, with the watch's read-only token, what Cloudflare now serves and requires it to be
+   the attested bundle.
 
 Both builds are reproducible. For the mailbox, builds in two checkouts on a Mac and in a clean
 Linux container that installed only its dependencies gave the same `index.js`; for the relay, a
@@ -92,7 +90,7 @@ instead (`SERVICES` in the script): a route or a required secret there would bre
   lists those features too. (It reads the plan instead of listing Logpush jobs because listing them
   takes a token that can also create them.)
 - In the audit log for the last 25 hours, nothing that reaches the service was changed except by
-  the deploy token during a `service-deploy.yml` run. What reaches it: the Worker (code, settings,
+  an account-owned token during a `service-deploy.yml` run. What reaches it: the Worker (code, settings,
   secrets, deployments, live tails), its stored data (the mailbox's D1 database, where a query run
   directly reads the metadata without going through the code, and its R2 bucket; the relay's
   Durable Objects), its address, any Logpush job, and `bramble.sh`'s rules, Snippets and Workers
@@ -133,6 +131,10 @@ built and attested exactly that file.
 - **Only what is listed.** The check reads the things above and nothing else on the account. A way
   to reach the services' requests that isn't on the list is a gap; when one is found, it goes on
   the list.
+- **Which account token.** The audit log records an account-owned token's change as the
+  account's, naming no token. So a change by another account-owned token during a deploy run
+  would pass as the deploy's. No account-owned token but the deploy token may write to Workers,
+  D1 or `bramble.sh`'s rules (see "Setting it up").
 - **R2's S3 API.** Reading the mailbox's bodies through it is not in the audit log (creating the
   key to do it is). The bodies are ciphertext.
 - **Billing** is a separate, closed-source Worker. The mailbox's code, checked here, decides what
@@ -156,8 +158,9 @@ built and attested exactly that file.
 
 Two account-owned API tokens (Manage Account > Account API Tokens), each for both services, using
 Cloudflare's Workers roles rather than the legacy Workers Scripts permissions. The audit log records
-an account-owned token as the account, with the token's id, which is how the check tells a deploy
-from a person.
+an account-owned token's change as the account's, naming no token, which is how the check tells a
+deploy from a person; it counts one as the deploy only during a `service-deploy.yml` run. So no
+other account-owned token may write to Workers, D1 or the zone's rules.
 
 | Token | Secret | Permissions |
 |-------|--------|-------------|

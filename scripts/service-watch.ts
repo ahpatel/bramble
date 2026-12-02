@@ -406,7 +406,9 @@ export function watchedPattern(c: WranglerConfig, service: Service, ids: string[
 }
 
 const DATA_READ =
-	/\/d1\/database\/[^/]+\/(query|raw|export)|\/r2\/buckets\/[^/]+\/objects|\/durable_objects\/namespaces\/[^/]+\/objects|\/tails/;
+	/\/d1\/database\/[^/]+\/(query|raw|export)|\/r2\/buckets\/[^/]+\/objects|\/durable_objects\/namespaces\/[^/]+\/objects/;
+/** Starting a live log of the Worker's requests; a GET only lists the ones open. */
+const TAIL = /\/tails(\/|$)/;
 
 function who(a: AuditEntry["actor"]): string {
 	const token = a.token_name ? ` "${a.token_name}"` : "";
@@ -443,11 +445,15 @@ export function auditFindings(
 			path.includes(`/zones/${opts.zoneId}/`) &&
 			/\/(rulesets|snippets|workers\/routes)(\/|$)/.test(path);
 		if (!mentions && !zoneWide && !path.includes("/logpush/")) continue;
-		if (e.action.type === "view" && !(mentions && DATA_READ.test(path))) continue;
+		const readsData = DATA_READ.test(path) || (TAIL.test(path) && e.raw?.method !== "GET");
+		if (e.action.type === "view" && !(mentions && readsData)) continue;
 		const at = Date.parse(e.action.time);
-		const deployToken = !!opts.deployTokenId && e.actor.token_id === opts.deployTokenId;
+		// Cloudflare logs an account-owned token's change as the account's and names no token, so
+		// any of them inside a deploy run counts as the deploy.
+		const deployToken =
+			e.actor.type === "account" && (!e.actor.token_id || e.actor.token_id === opts.deployTokenId);
 		if (deployToken && opts.deployRuns.some((r) => at >= r.from && at <= r.to)) continue;
-		const by = deployToken ? "the deploy token, outside a deploy run" : who(e.actor);
+		const by = deployToken ? "an account token, outside a deploy run" : who(e.actor);
 		const what = [e.action.type, e.raw?.method, opts.redact(path)].filter(Boolean).join(" ");
 		out.push(`${e.action.time} ${by}: ${what}`);
 	}

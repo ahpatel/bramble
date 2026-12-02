@@ -165,10 +165,12 @@ jobs:
           --tag "$GITHUB_SHA"
           --message "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
 
+      # The watch's read-only token: the deploy token's rights stop at the two Workers, so it can't
+      # list the account's custom domains.
       - name: Cloudflare serves the attested build
         env:
           SERVICE: ${{ inputs.service }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.SERVICE_DEPLOY_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.SERVICE_WATCH_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           GH_TOKEN: ${{ github.token }}
         run: node scripts/service-watch.ts "$SERVICE" --deployed "$RUNNER_TEMP/bundle"

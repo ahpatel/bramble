@@ -353,7 +353,13 @@ describe("auditFindings", () => {
 	const at = (time: string) => Date.parse(time);
 	const entry = (
 		uri: string,
-		over: { type?: string; result?: string; time?: string; actor?: AuditEntry["actor"] } = {},
+		over: {
+			type?: string;
+			method?: string;
+			result?: string;
+			time?: string;
+			actor?: AuditEntry["actor"];
+		} = {},
 	): AuditEntry & { actor: { email?: string; ip_address?: string } } => ({
 		action: {
 			type: over.type ?? "update",
@@ -361,7 +367,10 @@ describe("auditFindings", () => {
 			time: over.time ?? "2026-12-01T10:00:00Z",
 		},
 		actor: over.actor ?? { type: "user", context: "dash" },
-		raw: { method: over.type === "view" ? "GET" : "PUT", uri: `${uri}?token=hidden` },
+		raw: {
+			method: over.method ?? (over.type === "view" ? "GET" : "PUT"),
+			uri: `${uri}?token=hidden`,
+		},
 	});
 	const person = {
 		type: "user",
@@ -379,21 +388,25 @@ describe("auditFindings", () => {
 		});
 	const script = `/accounts/${ACCOUNT}/workers/scripts/bramble-mailbox`;
 
-	it("lets the deploy token through inside a deploy run, and only there", () => {
-		const deploy = {
-			type: "account",
-			context: "api_token",
-			token_id: DEPLOY,
-			token_name: "service-deploy",
-		};
+	it("lets an account token through inside a deploy run, and only there", () => {
+		const account = { type: "account", context: "api_token" };
+		const other = { ...account, token_id: "another-token", token_name: "other" };
+		const inRun = "2026-12-01T09:10:00Z";
 		assert.deepEqual(
-			find([entry(`${script}/deployments`, { actor: deploy, time: "2026-12-01T09:10:00Z" })]),
+			find([
+				entry(`${script}/deployments`, { actor: account, time: inRun }),
+				entry(`${script}/deployments`, { actor: { ...account, token_id: DEPLOY }, time: inRun }),
+			]),
 			[],
 		);
 		assert.deepEqual(
-			find([entry(`${script}/deployments`, { actor: deploy, time: "2026-12-01T11:00:00Z" })]),
+			find([
+				entry(`${script}/deployments`, { actor: account, time: "2026-12-01T11:00:00Z" }),
+				entry(`${script}/deployments`, { actor: other, time: inRun }),
+			]),
 			[
-				"2026-12-01T11:00:00Z the deploy token, outside a deploy run: update PUT /accounts/<account>/workers/scripts/bramble-mailbox/deployments",
+				"2026-12-01T11:00:00Z an account token, outside a deploy run: update PUT /accounts/<account>/workers/scripts/bramble-mailbox/deployments",
+				`${inRun} account token "other": update PUT /accounts/<account>/workers/scripts/bramble-mailbox/deployments`,
 			],
 		);
 	});
@@ -410,14 +423,17 @@ describe("auditFindings", () => {
 		);
 	});
 
-	it("reports reads of the stored data, not views of the Worker", () => {
+	it("reports reads of the stored data and started tails, not views of the Worker", () => {
 		assert.deepEqual(
 			find([
 				entry(`${script}/settings`, { type: "view" }),
 				entry(`/accounts/${ACCOUNT}/d1/database/${D1}/query`, { type: "view" }),
+				entry(`${script}/tails`, { type: "view" }),
+				entry(`${script}/tails`, { type: "view", method: "POST" }),
 			]),
 			[
 				`2026-12-01T10:00:00Z a person (dash): view GET /accounts/<account>/d1/database/${D1}/query`,
+				"2026-12-01T10:00:00Z a person (dash): view POST /accounts/<account>/workers/scripts/bramble-mailbox/tails",
 			],
 		);
 	});
