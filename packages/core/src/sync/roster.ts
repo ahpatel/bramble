@@ -11,32 +11,45 @@ import { type Tombstone, TombstoneSchema } from "./entries-payload";
 import { type Hlc, HlcSchema, isFutureStamp } from "./hlc";
 import { SIG_KEY_RE } from "./mailbox/protocol";
 import { mergeReplicas, type ReplicaState, replicaFrom } from "./merge";
+import {
+	eachValid,
+	LABEL_CHARS,
+	RosterDateSchema,
+	RosterIdSchema,
+	RosterKeySchema,
+	RosterSigSchema,
+} from "./roster-limits";
+
+/** A roster stamp: its node is a device id. */
+const RosterHlcSchema = HlcSchema.extend({ node: RosterIdSchema });
+/** A removal: the device's id and when it was removed. */
+const RosterTombstoneSchema = TombstoneSchema.extend({ id: RosterIdSchema, hlc: RosterHlcSchema });
 
 /** One member device. `id` is the device's node id (the same id used in HLC stamps). */
 export const RosterEntrySchema = z.object({
-	id: z.string().min(1),
+	id: RosterIdSchema,
 	/** Public key for roster-anchored channel auth, base64. */
-	publicKey: z.string().min(1),
+	publicKey: RosterKeySchema,
 	/** User-facing device name. */
-	label: z.string(),
+	label: z.string().max(LABEL_CHARS),
 	/** Wall-clock enrollment time, for display only. */
-	addedAt: z.number().int().nonnegative(),
-	hlc: HlcSchema,
+	addedAt: RosterDateSchema,
+	hlc: RosterHlcSchema,
 	/** Ed25519 verify key that signs this entry (base64). Optional through the phase-1 rollout
 	 * (Item A): absent on legacy/unsigned entries. See docs/p2p-sync-revocation-hardening.md. */
-	sigKey: z.string().min(1).optional(),
+	sigKey: RosterKeySchema.optional(),
 	/** Ed25519 signature over `canonicalRosterEntry` (base64). Optional through phase-1. */
-	sig: z.string().min(1).optional(),
+	sig: RosterSigSchema.optional(),
 	/** Ed25519 verify key for admitting NEW devices (base64), derived from the master password at
 	 * registration (never at rest). Published here - covered by `sig` - so peers can verify who this
 	 * device admits. Optional through rollout. See docs/p2p-sync-revocation-hardening.md. */
-	admissionKey: z.string().min(1).optional(),
+	admissionKey: RosterKeySchema.optional(),
 	/** Admission of a NON-initial device: the admitting member's id + its signature over this entry's
 	 * canonical. Absent for the initial enrolled set (bootstrapped via the PSK ceremony). */
 	admission: z
 		.object({
-			by: z.string().min(1),
-			sig: z.string().min(1),
+			by: RosterIdSchema,
+			sig: RosterSigSchema,
 		})
 		.optional(),
 });
@@ -72,15 +85,16 @@ export async function signRosterEntry(
 	return { ...withKey, sig: await sign(canonicalRosterEntry(withKey)) };
 }
 
-/** The stored/wire roster: active devices plus the revocation graveyard. */
+/** The stored/wire roster: active devices plus the revocation graveyard. An item that doesn't parse
+ * is dropped on its own, on the way in and on the way out. */
 export const RosterPayloadSchema = z.object({
-	devices: z.array(RosterEntrySchema),
-	revoked: z.array(TombstoneSchema),
+	devices: eachValid(RosterEntrySchema),
+	revoked: eachValid(RosterTombstoneSchema),
 	/** Keys of revoked devices, sorted; absent when none. An entry carrying one is dead unless a
 	 * record names it, so a revoked device can't return under a new id without being admitted. */
-	revokedKeys: z.array(z.string().min(1)).optional(),
+	revokedKeys: eachValid(RosterKeySchema).optional(),
 	/** Group admission records, merged by union; absent when none. See sync/admission.ts. */
-	records: z.array(AdmissionRecordSchema).optional(),
+	records: eachValid(AdmissionRecordSchema).optional(),
 });
 export type RosterPayload = z.infer<typeof RosterPayloadSchema>;
 

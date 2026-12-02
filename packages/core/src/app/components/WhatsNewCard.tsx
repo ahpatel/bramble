@@ -7,7 +7,8 @@ import { Button, buttonClasses } from "./ui/button";
 /**
  * The card after an update. Styled like UpdateCard; see docs/whats-new.md. Unlike the other cards
  * it may shrink: the extension popup is 550px tall, so open changes scroll inside the card rather
- * than pushing its buttons off the bottom.
+ * than pushing its buttons off the bottom. Not above the default text size, where the whole screen
+ * scrolls instead and shrinking would squeeze it out from around its own text.
  */
 export function WhatsNewCard({ notice }: { notice: WhatsNewNotice }) {
 	const { t } = useLingui();
@@ -15,7 +16,7 @@ export function WhatsNewCard({ notice }: { notice: WhatsNewNotice }) {
 	const { version, notes } = notice;
 	const count = notes.items.length;
 	return (
-		<div className="relative min-h-0 mt-3 flex flex-col gap-2 rounded-lg border border-border bg-muted/40 p-3">
+		<div className="relative min-h-0 text-large:shrink-0 mt-3 flex flex-col gap-2 rounded-lg border border-border bg-muted/40 p-3">
 			<Button
 				variant="ghost"
 				size="none"

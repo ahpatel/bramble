@@ -641,6 +641,27 @@ const suggestionFor = new WeakMap<HTMLInputElement, Suggestion>();
 // request does not paint the spinner onto the next one.
 const aliasStateFor = new WeakMap<HTMLInputElement, AliasRowState>();
 
+/**
+ * Whether `field` may be offered an email alias, whether or not it is a login field. Where a form
+ * asks for an email AND a username, the username box is the login, and the email box is not a
+ * login field at all. Offered only when the background says a provider exists, so a page cannot
+ * conjure the row.
+ */
+function isAliasBox(field: HTMLInputElement): boolean {
+	if (aliasStateFor.has(field)) return true;
+	// Cheap refusals first: this runs on keystrokes in any text box once a provider is set.
+	if (!cachedResult?.aliasReady || field.value || field.readOnly || field.disabled) return false;
+	const hasExistingLogins = cachedResult.locked
+		? cachedResult.hasPotentialMatch
+		: cachedResult.logins.length > 0;
+	return shouldSuggestAlias(field, { hasExistingLogins });
+}
+
+function focusedAliasBox(): HTMLInputElement | null {
+	const focused = deepActiveElement();
+	return focused instanceof HTMLInputElement && isAliasBox(focused) ? focused : null;
+}
+
 // Whether a field sits on a form that creates an account, decided once per field. Cached
 // for the reason Suggestion is: by the time the picker has anchored, the form no longer
 // describes itself. It also keeps the scoring off the per-keystroke path.
@@ -801,7 +822,11 @@ function showLoginPicker(field: HTMLInputElement, logins: MatchSummary[]): void 
 	// the background says a provider is configured, so a page cannot conjure the row, and kept on
 	// screen while a request is in flight or has failed so the state has somewhere to live.
 	const alias = aliasStateFor.get(field);
-	if (alias || (cachedResult?.aliasReady && shouldSuggestAlias(field))) {
+	if (
+		alias ||
+		(cachedResult?.aliasReady &&
+			shouldSuggestAlias(field, { hasExistingLogins: logins.length > 0 }))
+	) {
 		showMatchesFor([], field, { alias: alias ?? { state: "idle" } });
 		return;
 	}
@@ -838,7 +863,10 @@ function showLockedPicker(field: HTMLInputElement, hasPotentialMatch: boolean): 
 	// of a creation form still gets nothing, but this field now has something behind the lock, so
 	// suppressing the unlock row would leave the user no way to reach it from here. Unlocking is
 	// what saving the new login is about to ask for anyway.
-	if (cachedResult?.aliasReady && shouldSuggestAlias(field)) {
+	if (
+		cachedResult?.aliasReady &&
+		shouldSuggestAlias(field, { hasExistingLogins: hasPotentialMatch })
+	) {
 		showLockedFor(field);
 		return;
 	}
@@ -1266,7 +1294,7 @@ function handleResult(result: QueryResult | undefined): void {
 	// Prefer the focused field; fall back to a pending re-show target (a post-unlock refresh
 	// whose field lost focus to the popup). Consume the target either way.
 	const pending = reshowField?.isConnected ? reshowField : null;
-	const target = focusedCandidate() ?? pending;
+	const target = focusedCandidate() ?? focusedAliasBox() ?? pending;
 	reshowField = null;
 	if (!target) return;
 
@@ -1455,7 +1483,7 @@ function touchesFields(records: MutationRecord[]): boolean {
 const rechecked = new WeakSet<HTMLInputElement>();
 
 function isKnownCandidate(el: HTMLInputElement): boolean {
-	if (isCandidate(getPageFields(), el)) return true;
+	if (isCandidate(getPageFields(), el) || isAliasBox(el)) return true;
 	if (rechecked.has(el)) return false;
 	rechecked.add(el);
 	invalidatePageFields();
@@ -1865,7 +1893,7 @@ try {
 			// stale "Vault locked" row clears on unlock (and stale matches hide on lock).
 			const locked = (message.payload as { locked?: boolean } | undefined)?.locked === true;
 			if (cachedResult) cachedResult.locked = locked;
-			const focused = focusedCandidate();
+			const focused = focusedCandidate() ?? focusedAliasBox();
 			if (locked) {
 				// Lock only matters when a picker is open: swap to the "Vault locked" row on the focused
 				// field (or keep the strong-password suggestion, which needs no vault), or hide stale
@@ -1995,7 +2023,12 @@ function bootstrap(): void {
 			if (!e.isTrusted) return;
 			cancelOperations();
 			const target = composedTarget(e);
-			if (!couldBeCandidate(target) || !isCandidate(getPageFields(), target)) return;
+			if (!couldBeCandidate(target)) return;
+			if (!isCandidate(getPageFields(), target) && !isAliasBox(target)) {
+				// An email box stops being offered an alias once the user types their own address.
+				if (target === anchorField()) removePicker();
+				return;
+			}
 			silenceAutoOpen = false;
 			// Record what the user actually typed, as opposed to whatever the field merely
 			// holds (a pre-filled remembered value, an autofocus default): only a real

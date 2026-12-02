@@ -770,4 +770,61 @@ describe("shouldSuggestAlias", () => {
 		</form>`);
 		expect(shouldSuggestAlias(emailField())).toBe(false);
 	});
+
+	// Most sign-ups now open with the email alone. The row only adds an option the user must
+	// click, so the page saying "sign up" is enough here, where hiding saved logins would not be.
+	describe("an email-first step", () => {
+		it("offers when the URL says sign-up", () => {
+			path("/join");
+			loadHTML(`<form><input type="email" name="email"><button>Continue</button></form>`);
+			expect(shouldSuggestAlias(emailField())).toBe(true);
+		});
+
+		it("offers when the heading says sign-up", () => {
+			loadHTML(`<h1>Create your account</h1>
+				<form><input type="email" name="email"><button>Continue</button></form>`);
+			expect(shouldSuggestAlias(emailField())).toBe(true);
+		});
+
+		it("declines when a login is saved for the site", () => {
+			path("/join");
+			loadHTML(`<form><input type="email" name="email"><button>Continue</button></form>`);
+			expect(shouldSuggestAlias(emailField(), { hasExistingLogins: true })).toBe(false);
+		});
+
+		// A login page's way out to sign-up is a link, and a link says where you can go, not
+		// where you are.
+		it("declines a login step whose only sign-up wording is a link", () => {
+			loadHTML(`<h1>Sign in</h1>
+				<form><input type="email" name="email"><button>Next</button></form>
+				<a href="/register">Create account</a>`);
+			expect(shouldSuggestAlias(emailField())).toBe(false);
+		});
+
+		it("declines when the form asks for a password you already have, even hidden", () => {
+			loadHTML(`<h1>Sign up or log in</h1>
+				<form>
+					<input type="email" name="email">
+					<input type="password" autocomplete="current-password" style="display:none">
+					<button>Continue</button>
+				</form>`);
+			expect(shouldSuggestAlias(emailField())).toBe(false);
+		});
+
+		it("declines when the form offers to reset a forgotten password", () => {
+			path("/join");
+			loadHTML(`<form>
+				<input type="email" name="email"><button>Continue</button>
+				<a href="/reset">Forgot password?</a>
+			</form>`);
+			expect(shouldSuggestAlias(emailField())).toBe(false);
+		});
+
+		// A mailing list, even under a heading that says sign up.
+		it("declines a newsletter box", () => {
+			loadHTML(`<h2>Sign up for our newsletter</h2>
+				<form><input type="email" name="email"><button>Subscribe</button></form>`);
+			expect(shouldSuggestAlias(emailField())).toBe(false);
+		});
+	});
 });

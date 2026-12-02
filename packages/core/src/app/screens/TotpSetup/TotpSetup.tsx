@@ -81,7 +81,7 @@ export function TotpSetup({
 	return (
 		<main className="flex-1 min-h-0 flex flex-col w-full max-w-5xl mx-auto px-4 py-5">
 			<div className="mb-4 flex items-start gap-3">
-				<div className="shrink-0 w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
+				<div className="icon-sized shrink-0 w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
 					<ShieldCheck className="w-5 h-5 text-primary" />
 				</div>
 				<div className="min-w-0">
@@ -203,7 +203,7 @@ function TargetList({
 					key={target.id}
 					className="flex items-center gap-3 px-3 py-2.5 rounded-lg border border-border/50 bg-card/50"
 				>
-					<span className="shrink-0 w-9 h-9 rounded-lg bg-muted flex items-center justify-center text-xs text-muted-foreground">
+					<span className="icon-sized shrink-0 w-9 h-9 rounded-lg bg-muted flex items-center justify-center text-xs text-muted-foreground">
 						{target.initials ?? <target.icon className="w-4 h-4" />}
 					</span>
 					<span className="min-w-0 flex-1">
@@ -286,7 +286,7 @@ export function TotpSetupFailure({
 
 	return (
 		<main className="flex-1 min-h-0 flex flex-col items-center justify-center w-full max-w-md mx-auto px-6 text-center">
-			<div className="w-12 h-12 rounded-full bg-destructive/10 flex items-center justify-center mb-4">
+			<div className="icon-sized w-12 h-12 rounded-full bg-destructive/10 flex items-center justify-center mb-4">
 				<KeyRound className="w-6 h-6 text-destructive" />
 			</div>
 			<h2 className="text-base mb-2">

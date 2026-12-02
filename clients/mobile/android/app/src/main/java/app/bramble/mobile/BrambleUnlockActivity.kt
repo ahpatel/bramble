@@ -1,5 +1,6 @@
 package app.bramble.mobile
 
+import android.content.Context
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -19,6 +20,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.widget.TextViewCompat
 import uniffi.vault_crypto.exportVek
 import uniffi.vault_crypto.isLocked
 import uniffi.vault_crypto.lock
@@ -57,6 +59,9 @@ abstract class BrambleUnlockActivity : AppCompatActivity() {
 
     /** The user must be verified now, so a live keep-unlocked session doesn't count. Read after onPrepare. */
     protected open fun requiresFreshUnlock(): Boolean = false
+
+    // Settings' Text size, when it is a step rather than System (docs/display-accessibility.md).
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(TextSize.wrap(newBase))
 
     final override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -111,7 +116,7 @@ abstract class BrambleUnlockActivity : AppCompatActivity() {
         col.addView(TextView(this).apply {
             text = getString(R.string.af_unlock_title)
             setTextColor(color(R.color.bramble_af_foreground))
-            textSize = 20f
+            heading(20f)
             setPadding(0, dp(20), 0, dp(20))
         })
 
@@ -125,7 +130,9 @@ abstract class BrambleUnlockActivity : AppCompatActivity() {
             card.addView(spacer(dp(14)))
         }
         val pw = EditText(this).apply {
-            hint = getString(R.string.af_master_password)
+            // Above the default size the hint would be cut short, so a label goes over the field
+            // instead, as the app's labels float over theirs.
+            if (!textLarge) hint = getString(R.string.af_master_password)
             setHintTextColor(color(R.color.bramble_af_muted))
             setTextColor(color(R.color.bramble_af_foreground))
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
@@ -135,7 +142,7 @@ abstract class BrambleUnlockActivity : AppCompatActivity() {
             setOnEditorActionListener { _, _, _ -> doPassword(text.toString()); true }
         }
         passwordField = pw
-        card.addView(pw)
+        card.addView(if (textLarge) labelled(R.string.af_master_password, pw) else pw)
         card.addView(spacer(dp(14)))
         errorView = TextView(this).apply {
             setTextColor(color(R.color.bramble_af_destructive))
@@ -285,6 +292,44 @@ abstract class BrambleUnlockActivity : AppCompatActivity() {
     }
 
     protected fun color(res: Int) = androidx.core.content.ContextCompat.getColor(this, res)
+
+    /** Above the default text size, where the app wraps text it would otherwise cut short
+     * (docs/display-accessibility.md). */
+    protected val textLarge get() = resources.configuration.fontScale > 1.05f
+
+    /** A heading grows at 60% of the text's rate, as the app's headings do. */
+    private fun headingPx(sp: Float): Float = TypedValue.applyDimension(
+        TypedValue.COMPLEX_UNIT_DIP,
+        sp * (1 + (resources.configuration.fontScale - 1) * 0.6f),
+        resources.displayMetrics,
+    )
+
+    protected fun TextView.heading(sp: Float) = setTextSize(TypedValue.COMPLEX_UNIT_PX, headingPx(sp))
+
+    /** A heading that shares its row with a button: one line, shrinking rather than breaking a word
+     * when a large text size leaves it too little room. */
+    protected fun TextView.rowHeading(sp: Float) {
+        maxLines = 1
+        val max = headingPx(sp).toInt()
+        TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+            this, minOf(dp(12), max), max, 1, TypedValue.COMPLEX_UNIT_PX,
+        )
+    }
+
+    /** A field with its label over it. */
+    protected fun labelled(labelRes: Int, input: View) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(0, 0, 0, dp(12))
+        input.id = View.generateViewId()
+        addView(TextView(this@BrambleUnlockActivity).apply {
+            labelFor = input.id // TalkBack names the field by this label
+            text = getString(labelRes)
+            setTextColor(color(R.color.bramble_af_muted))
+            textSize = 13f
+            setPadding(0, 0, 0, dp(6))
+        })
+        addView(input)
+    }
 
     protected fun dp(value: Int): Int =
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value.toFloat(), resources.displayMetrics).toInt()

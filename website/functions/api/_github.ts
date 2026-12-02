@@ -67,17 +67,22 @@ const TAGS: Record<ReleasePlatform, RegExp> = {
 export const snapshot = (env: Env): Promise<Snapshot | null> =>
 	edgeCached(env, "releases-v3", () => readReleases(env));
 
-async function readReleases(env: Env): Promise<Snapshot> {
-	const result: Snapshot = {
-		downloads: { android: 0, macos: 0, windows: 0, linux: 0 },
-		latest: {},
-	};
+export function githubHeaders(env: Env): Record<string, string> {
 	const headers: Record<string, string> = {
 		Accept: "application/vnd.github+json",
 		"X-GitHub-Api-Version": "2022-11-28",
 		"User-Agent": "bramble-website-badges",
 	};
 	if (env.GITHUB_TOKEN) headers.Authorization = `Bearer ${env.GITHUB_TOKEN}`;
+	return headers;
+}
+
+async function readReleases(env: Env): Promise<Snapshot> {
+	const result: Snapshot = {
+		downloads: { android: 0, macos: 0, windows: 0, linux: 0 },
+		latest: {},
+	};
+	const headers = githubHeaders(env);
 
 	for (let page = 1; page <= 10; page++) {
 		const url = `https://api.github.com/repos/${REPO}/releases?per_page=100&page=${page}`;

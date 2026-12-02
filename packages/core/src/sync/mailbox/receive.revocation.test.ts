@@ -53,6 +53,16 @@ async function entry(id: string, signer: Signer, wall: number): Promise<RosterEn
 	return { ...e, sig: await signer.sign(canonicalRosterEntry(e)) };
 }
 
+async function admit(group: Signer, device: RosterEntry) {
+	const devices = [admittedDevice(device)];
+	return {
+		kind: "admit" as const,
+		key: group.sigKey,
+		devices,
+		sig: await group.sign(canonicalAdmit(devices)),
+	};
+}
+
 /** Drain one message from `sender`, carrying `roster`, into a device whose roster starts as given
  * and whose group admission key, when it has one, is `admissionKey`. */
 async function drainFrom(
@@ -147,9 +157,11 @@ async function drainFrom(
 		now: () => now,
 		random,
 	};
-	const result = await drainInbox(ctx, freshState(random));
+	const state = freshState(random);
+	const result = await drainInbox(ctx, state);
 	return {
 		result,
+		state,
 		stored: await h.mutations.readEntriesPayload(),
 		roster: local,
 		quarantined: quarantine === null ? [] : (JSON.parse(quarantine) as QuarantineRecord[]),
@@ -182,22 +194,39 @@ describe("a revoked device over the mailbox", () => {
 		expect(activeSigKeys(out.roster)).not.toContain(gone.sigKey);
 	});
 
-	it("a newly added device's first post still merges", async () => {
+	it("a device's own post can't let it in: it waits for a member's word", async () => {
 		const me = await ed25519Signer();
 		const fresh = await ed25519Signer();
 		const group = await ed25519Signer(); // stands in for the group admission key
 		const laptop = await entry("laptop", me, 1);
 		const tablet = await entry("tablet", fresh, Date.now() - 1000);
-		// Admission is required: the new device comes with a record under this device's key.
-		const devices = [admittedDevice(tablet)];
-		const record = {
-			kind: "admit" as const,
-			key: group.sigKey,
-			devices,
-			sig: await group.sign(canonicalAdmit(devices)),
-		};
+		// A record under this device's key, in the roster the device sent itself.
 		const out = await drainFrom(
 			{ devices: [laptop], revoked: [] },
+			me,
+			fresh,
+			{ devices: [laptop, tablet], revoked: [], records: [await admit(group, tablet)] },
+			group.sigKey,
+		);
+		expect(out.result.merged).toBe(0);
+		expect(out.stored.entries).toEqual([]);
+		expect(activeSigKeys(out.roster)).not.toContain(fresh.sigKey);
+		expect(out.quarantined).toEqual([
+			expect.objectContaining({ reason: "revoked_sender", sender: fresh.sigKey }),
+		]);
+		// Asked for what it sent once a member's roster, or the user, lets it in.
+		expect(out.state.refused).toEqual([fresh.sigKey]);
+	});
+
+	it("a newly added device a member's roster brought merges its first post", async () => {
+		const me = await ed25519Signer();
+		const fresh = await ed25519Signer();
+		const group = await ed25519Signer();
+		const laptop = await entry("laptop", me, 1);
+		const tablet = await entry("tablet", fresh, Date.now() - 1000);
+		const record = await admit(group, tablet);
+		const out = await drainFrom(
+			{ devices: [laptop, tablet], revoked: [], records: [record] },
 			me,
 			fresh,
 			{ devices: [laptop, tablet], revoked: [], records: [record] },

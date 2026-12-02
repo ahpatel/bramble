@@ -136,6 +136,30 @@ describe("roster entry signing foundation (Item A)", () => {
 	});
 });
 
+describe("a roster entry's added date", () => {
+	const at = (addedAt: number) =>
+		decodeRoster(
+			JSON.stringify({
+				devices: [
+					{
+						id: "d",
+						publicKey: "pk",
+						label: "d",
+						addedAt,
+						hlc: { wall: 1, counter: 0, node: "d" },
+					},
+				],
+				revoked: [],
+			}),
+		).devices.length;
+
+	it("is one a Date can hold, or the entry is dropped", () => {
+		expect(at(8.64e15)).toBe(1);
+		expect(at(8.64e15 + 1)).toBe(0);
+		expect(at(9e15)).toBe(0);
+	});
+});
+
 describe("a joiner adding itself to the roster it was sent", () => {
 	const inviter = device("laptop", 1);
 	const own = { ...device("phone", 3), publicKey: "pk-phone", sigKey: "sk-phone" };
@@ -373,9 +397,95 @@ describe("roster codec", () => {
 		expect(decodeRoster(encodeRoster(r))).toEqual(r);
 	});
 
-	it("rejects a malformed roster", () => {
-		expect(() => decodeRoster(JSON.stringify({ devices: [{ id: "x" }], revoked: [] }))).toThrow();
+	it("drops a malformed device, and refuses what isn't a roster", () => {
+		const laptop = device("laptop", 100);
+		const read = decodeRoster(JSON.stringify({ devices: [{ id: "x" }, laptop], revoked: [] }));
+		expect(read.devices).toEqual([laptop]);
 		expect(() => decodeRoster(JSON.stringify([]))).toThrow();
+		expect(() => decodeRoster(JSON.stringify({ devices: "x", revoked: [] }))).toThrow();
+	});
+});
+
+describe("what a roster may hold", () => {
+	const b64 = (bytes: number, fill: number) =>
+		btoa(String.fromCharCode(...new Uint8Array(bytes).fill(fill)));
+	const huge = "x".repeat(2 * 1024 * 1024);
+
+	it("reads everything a released build writes, unchanged", () => {
+		// Ids and stamps are UUIDs, keys 32 bytes and signatures 64, in base64; a device names itself
+		// after its platform. The legacy admission fields are what builds before the group key wrote.
+		const id = (n: number) => `${String(n).padStart(8, "0")}-1d2e-4f3a-9b8c-7d6e5f4a3b2c`;
+		const entry = (n: number): RosterEntry => ({
+			id: id(n),
+			publicKey: b64(32, n),
+			label: "Chrome on Windows",
+			addedAt: 1_795_000_000_000,
+			hlc: { wall: 1_795_000_000_000, counter: 3, node: id(n) },
+			sigKey: b64(32, n + 100),
+			sig: b64(64, n),
+			admissionKey: b64(32, n + 200),
+			admission: { by: id(n + 1), sig: b64(64, n + 1) },
+		});
+		const roster: RosterPayload = {
+			devices: Array.from({ length: 64 }, (_, n) => entry(n)),
+			revoked: [{ id: id(99), hlc: { wall: 1_795_000_000_001, counter: 0, node: id(0) } }],
+			revokedKeys: [b64(32, 99), b64(32, 98)],
+			records: [
+				{
+					kind: "admit",
+					key: b64(32, 7),
+					devices: Array.from({ length: 64 }, (_, n) => ({
+						id: id(n),
+						publicKey: b64(32, n),
+						sigKey: b64(32, n + 100),
+						addedAt: 1_795_000_000_000,
+					})),
+					sig: b64(64, 7),
+				},
+				{ kind: "link", from: b64(32, 7), to: b64(32, 8), sig: b64(64, 8) },
+			],
+		};
+		expect(decodeRoster(JSON.stringify(roster))).toEqual(roster);
+	});
+
+	it("drops a device, removal, key or record far past those, and reads the rest", () => {
+		const laptop = device("laptop", 100);
+		const read = decodeRoster(
+			JSON.stringify({
+				devices: [
+					device(huge, 1),
+					{ ...device("tall", 1), label: "x".repeat(32 * 1024 * 1024) },
+					{ ...device("node", 1), hlc: hlc(1, huge) },
+					{ ...device("sig", 1), sigKey: "k", sig: huge },
+					{ ...device("legacy", 1), admission: { by: huge, sig: "s" } },
+					laptop,
+				],
+				revoked: [
+					{ id: huge, hlc: hlc(1, "x") },
+					{ id: "old", hlc: hlc(1, "x") },
+				],
+				revokedKeys: [huge, "pk-old"],
+				records: [record(huge, laptop), record("k", laptop)],
+			}),
+		);
+		expect(read.devices).toEqual([laptop]);
+		expect(read.revoked.map((t) => t.id)).toEqual(["old"]);
+		expect(read.revokedKeys).toEqual(["pk-old"]);
+		expect(read.records).toEqual([record("k", laptop)]);
+	});
+
+	it("removing a device with a huge id doesn't put megabytes into every device's roster", () => {
+		const laptop = device("laptop", 1);
+		const removed = mergeRosters(
+			{ devices: [laptop], revoked: [] },
+			{
+				devices: [],
+				revoked: [{ id: huge, hlc: hlc(1, "laptop") }],
+				revokedKeys: ["pk-phone", "sig-pk-phone"],
+			},
+		);
+		// The roster rides every whole envelope to every member, and removals are never dropped.
+		expect(encodeRoster(removed).length).toBeLessThan(64 * 1024);
 	});
 });
 

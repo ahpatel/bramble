@@ -158,14 +158,32 @@ and asserts the extension re-signs itself through the real host and that the pee
 signature. The unit tests mock the shell, so this is the only place a silently no-op backfill (a
 mis-wired host declines, and the code returns rather than throwing) is caught.
 
-The attachments upgrade test (a browser that paired on a build without attachments, then updated)
-needs that old build, and skips without it:
+The specs that run against a released extension take it from `BRAMBLE_OLD_EXTENSION`: one build,
+or several joined with `:`. Each names the versions it needs and skips, saying so, without one that
+fits, so none passes against a build it says nothing about:
+
+| Spec | Needs |
+| --- | --- |
+| `attachments-sync`: a browser that paired before attachments gets the file once it updates | before 1.34.0 |
+| `group-admission-required`: a device added by a released build waits; a flagged inviter refuses a released joiner | before 1.45.0 (no admission) |
+| `introduced-device`: a released build added while this one was away is heard out | 1.45.0 or later |
+| `group-admission`, `mixed-versions`: a released or older extension pairs and syncs | any |
+
+A release's zip, unpacked, is enough: a build without the dev `key` in its manifest is copied with
+it, so it loads under this build's id and a profile relaunched on either is an update in place.
 
 ```sh
-git worktree add --detach /tmp/bramble-old 1.32.0-chromium
-(cd /tmp/bramble-old && pnpm install --frozen-lockfile && pnpm wasm:build && pnpm build)
-BRAMBLE_OLD_EXTENSION=/tmp/bramble-old/clients/extension/dist-chromium pnpm test:e2e:sync
+for v in 1.33.0 1.44.0 1.45.0; do
+  mkdir -p /tmp/bramble-old/$v
+  gh release download $v-chromium -R bramble-sh/bramble -p "bramble_chromium_$v.zip" -D /tmp/bramble-old
+  unzip -q /tmp/bramble-old/bramble_chromium_$v.zip -d /tmp/bramble-old/$v
+done
+BRAMBLE_OLD_EXTENSION=/tmp/bramble-old/1.33.0:/tmp/bramble-old/1.44.0:/tmp/bramble-old/1.45.0 \
+  pnpm test:e2e:sync
 ```
+
+A worktree at the tag, after `pnpm install --frozen-lockfile && pnpm wasm:build && pnpm build`, gives
+its `clients/extension/dist-chromium` instead.
 
 Relaunching a profile on another build's `dist-chromium` keeps the **old** background: Chrome
 reuses the stored service worker even when the manifest version changes, so the new pages talk to

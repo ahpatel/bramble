@@ -29,7 +29,8 @@ export const buttonClasses = cva(
 				icon: "p-2",
 				none: "",
 			},
-			fullWidth: { true: "w-full" },
+			// A label too long for one line goes under its icon, centred, rather than beside it.
+			fullWidth: { true: "w-full text-large:flex-wrap text-large:text-center" },
 		},
 		defaultVariants: { variant: "secondary", size: "md" },
 	},

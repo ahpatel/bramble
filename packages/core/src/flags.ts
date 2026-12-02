@@ -188,6 +188,9 @@ export const CAPABILITIES = {
 	// The hosted mailbox's price and every link to the website's account page. Never on iOS, which
 	// shows no price and no purchase path (docs/mailbox-service.md, "Buying from the apps").
 	mailboxPurchase: { chromium: true, firefox: true, android: true, ios: false, desktop: true },
+	// Ctrl/Cmd with plus, minus and 0 step Settings' Text size. Desktop only: the extension popup
+	// keeps the browser's own zoom, and phones have no keyboard to speak of.
+	textSizeKeys: { extension: false, mobile: false, desktop: true },
 } satisfies Record<string, Capability>;
 
 export type CapabilityKey = keyof typeof CAPABILITIES;

@@ -17,11 +17,25 @@ keywords:
   - Added from a device using a different master password
   - Make the passwords match
   - Added by an older version of Bramble
+  - Open Bramble on that device and enter your master password there
+  - A device is trying to sync with this one
+  - Open Bramble on your other devices and enter your master password there
+  - Enter your master password so your other devices can sync with this one
+  - Couldn't remove it. It changed
+  - device can't show it was added
   - Your master password was changed on another device
   - This device still uses your old master password
   - Your other devices still use the old master password
   - This vault has no master password
   - different master passwords
+  - Let in
+  - Let it in if it's yours
+  - Couldn't let it in
+  - This device can't check new devices
+  - Review
+  - device introduced itself
+  - device missing from the list
+  - not in roster
 updatedDate: 2026-11-28
 since: "8a1748ff"
 ---
@@ -30,15 +44,15 @@ Each of your devices checks that a new device was added by someone who knows you
 
 ## "… is waiting to sync with this device"
 
-You see this on a card above your vault list and under **Device sync** in **Settings → Sync**. What to do depends on the line under it.<Since commit="e815c803"> If you don't recognise the device, choose **Remove** next to it in **Settings → Sync**: it stops waiting and can't sync with your group.</Since>
+You see this on a card above your vault list and under **Device sync** in **Settings → Sync**. What to do depends on the line under it.<Since commit="e815c803"> If you don't recognise a device another of your devices added, choose **Remove** next to it in **Settings → Sync**: it stops waiting and can't sync with your group.</Since><Since commit="f1311c3d"> Each waiting device shows the first 16 characters of its key, in fours, as the rest of the list does. If the line is **Let it in if it's yours.**, the device introduced itself, and none of the devices this one syncs with has passed it on. It's listed as **A device**, with no name or date, since nothing it says about itself proves anything. A record made with your master password names it, which shows only that whoever added it knew the password, and a device that hasn't had your master password yet checks even that only once you enter it. Bramble can't tell whose device it is. Open **Settings → Sync** on the device you think it is, and compare the key in the row marked **This device** there. If it's yours, choose **Let in**, and enter your master password if asked. If it isn't, choose **Remove**: this device forgets it and stops listening to it, and your other devices aren't affected. If what waits there changed after you looked, **Let in** and **Remove** do nothing and say so, as in **Couldn't remove it. It changed: look again.** On a device that has had your master password, the card above your vault list says **Review** and opens **Settings → Sync**: a device is only let in from there.</Since>
 
-- **No line under it.** This device can't check new devices yet. After an update, it needs your master password once. Choose **Enter master password** on the card or in **Settings → Sync**, and the waiting device joins in. The card can be closed: it never stops you using your vault.
+- **No line under it.** This device can't check new devices yet. After an update, it needs your master password once. Choose **Enter master password** on the card or in **Settings → Sync**, and the waiting device joins in.<Since commit="f8fe7bc1"> A device that introduced itself still waits for **Let in** after that.</Since> The card can be closed: it never stops you using your vault.
 - **Added from a device using a different master password. Make the passwords match.** The device that added it uses another master password. Change the master password on one of them so both use the same one: open **Settings → Security** and choose **Change** next to **Change your master password**.
-- **Added by an older version of Bramble. Update that device, then enter your master password on it.** Update Bramble on the device that added it, then open Bramble there and enter your master password.
+- <Since commit="f1311c3d">**Open Bramble on that device and enter your master password there.** Another of your devices passed it on without a record that it was added with your master password. Open Bramble on the waiting device, update it if it asks, and enter your master password there: that makes the record.</Since><Until commit="f1311c3d">**Added by an older version of Bramble. Update that device, then enter your master password on it.** Update Bramble on the device that added it, then open Bramble there and enter your master password.</Until>
 
 ## "Enter your master password to finish securing sync"
 
-This shows in **Settings → Sync** on a device that hasn't had its master password entered since it updated. Choose **Enter master password**. You only do this once per device.
+This shows in **Settings → Sync** on a device that hasn't had its master password entered since it updated. Choose **Enter master password**. You only do this once per device.<Since commit="08e4ef20"> Until you do, a device that doesn't know this one yet can't tell it was added. It shows **A device is trying to sync with this one.** with the start of this device's key and **Open Bramble on your other devices and enter your master password there.**, and it never lets a device in from there. On this device, the card above your vault list says **Enter your master password so your other devices can sync with this one.** Once you enter it, this device shows up there to be let in, within about half an hour. An older version of Bramble doesn't ask for it: update that device first.</Since><Since commit="d8215471"> If you don't recognise a device shown that way, choose **Remove** next to it: that device forgets it and stops listening to it, and your other devices aren't affected.</Since>
 
 ## A device tagged "Not confirmed"
 

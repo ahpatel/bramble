@@ -1,0 +1,252 @@
+name: Server images
+# Publishes the self-hostable servers as Docker images, for amd64 and arm64, on GitHub's container
+# registry and on Docker Hub, so self-hosters can pull one rather than build it:
+#
+#   ghcr.io/bramble-sh/mailbox, bramblepass/mailbox   services/mailbox/Dockerfile (repo root)
+#   ghcr.io/bramble-sh/relay, bramblepass/relay       services/nostr-relay/node/Dockerfile
+#
+# One push sends the same image to both, so it has one digest. Each publish pushes `<version>` and
+# `latest`, attests the build's provenance (so anyone can check with `gh attestation verify
+# oci://<image> --repo bramble-sh/bramble` that an image came from this workflow and this
+# repository, from either registry), and tags the commit `<version>-mailbox` or `<version>-relay`.
+#
+# No signing key is involved. GitHub's registry takes the job's GITHUB_TOKEN; Docker Hub takes
+# DOCKERHUB_TOKEN, a Read & Write access token of the bramblepass account, held in the
+# server-images environment. The push waits for that environment's one approval tap, as every
+# release does (docs/ci-releases.md): write access to the repository alone can't put an image in
+# front of users.
+#
+#   gh workflow run server-images.yml -f image=mailbox -f version=0.1.0
+#
+# `dry_run` builds both architectures and smoke-tests the image, then stops before the approval.
+
+on:
+  workflow_dispatch:
+    inputs:
+      image:
+        description: "Which server"
+        required: true
+        type: choice
+        options: [mailbox, relay]
+      version:
+        description: "Version to publish, e.g. 0.1.0"
+        required: true
+        type: string
+      dry_run:
+        description: "Build and smoke-test, but publish nothing"
+        required: false
+        default: false
+        type: boolean
+
+permissions: {}
+
+concurrency:
+  group: server-images-${{ inputs.image }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/bramble-sh/${{ inputs.image }}
+  HUB_IMAGE: docker.io/bramblepass/${{ inputs.image }}
+  TAG: ${{ inputs.version }}-${{ inputs.image }}
+  PLATFORMS: linux/amd64,linux/arm64
+
+jobs:
+  # CI has to have passed on this commit before anything builds or asks for an approval.
+  tested:
+    name: Tested
+    permissions:
+      actions: read
+      contents: read
+    uses: ./.github/workflows/release-tested.yml
+
+  build:
+    name: Build
+    needs: tested
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    outputs:
+      context: ${{ steps.which.outputs.context }}
+      file: ${{ steps.which.outputs.file }}
+      port: ${{ steps.which.outputs.port }}
+      health: ${{ steps.which.outputs.health }}
+      license: ${{ steps.which.outputs.license }}
+      title: ${{ steps.which.outputs.title }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Check the version
+        env:
+          VERSION: ${{ inputs.version }}
+          IMAGE_NAME: ${{ inputs.image }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::version must look like 1.2.3, got '$VERSION'"
+            exit 1
+          fi
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+            echo "::error::$TAG already exists"
+            exit 1
+          fi
+          last=$(git tag -l "*-$IMAGE_NAME" | sed "s/-$IMAGE_NAME\$//" | sort -V | tail -n 1)
+          if [ -n "$last" ] && [ "$(printf '%s\n%s\n' "$last" "$VERSION" | sort -V | tail -n 1)" != "$VERSION" ]; then
+            echo "::error::$VERSION is not above the last published $IMAGE_NAME, $last"
+            exit 1
+          fi
+
+      - name: Pick the Dockerfile
+        id: which
+        env:
+          IMAGE_NAME: ${{ inputs.image }}
+        run: |
+          set -euo pipefail
+          case "$IMAGE_NAME" in
+            mailbox)
+              {
+                echo "context=."
+                echo "file=services/mailbox/Dockerfile"
+                echo "port=7401"
+                echo "health=/health"
+                echo "license=AGPL-3.0-only"
+                echo "title=Bramble mailbox server"
+              } >> "$GITHUB_OUTPUT" ;;
+            relay)
+              {
+                echo "context=services/nostr-relay/node"
+                echo "file=services/nostr-relay/node/Dockerfile"
+                echo "port=7400"
+                echo "health=/"
+                echo "license=GPL-3.0-only"
+                echo "title=Bramble signalling relay"
+              } >> "$GITHUB_OUTPUT" ;;
+          esac
+
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build both architectures
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ steps.which.outputs.context }}
+          file: ${{ steps.which.outputs.file }}
+          platforms: ${{ env.PLATFORMS }}
+          push: false
+
+      # The image as a server: it starts, and answers on its port. A build can succeed and still
+      # ship a server that can't start (a missing native module, a file left out of the context).
+      - name: Load the amd64 image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ steps.which.outputs.context }}
+          file: ${{ steps.which.outputs.file }}
+          platforms: linux/amd64
+          load: true
+          tags: smoke:test
+
+      - name: Smoke test
+        env:
+          PORT: ${{ steps.which.outputs.port }}
+          HEALTH: ${{ steps.which.outputs.health }}
+        run: bash scripts/smoke-server-image.sh
+
+  publish:
+    name: Publish
+    needs: build
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-24.04
+    environment: server-images
+    permissions:
+      contents: write # the <version>-<image> tag
+      packages: write # the push to ghcr.io
+      id-token: write # the provenance attestation's signing identity
+      attestations: write # storing that attestation
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: docker.io
+          username: bramblepass
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # Built again here rather than carried over: a release build takes no cache, because a cache
+      # entry is state any run on this repository can write. Tested again for the same reason, and
+      # the push after it reuses this job's own layers.
+      - name: Load the amd64 image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ needs.build.outputs.context }}
+          file: ${{ needs.build.outputs.file }}
+          platforms: linux/amd64
+          load: true
+          tags: smoke:test
+
+      - name: Smoke test
+        env:
+          PORT: ${{ needs.build.outputs.port }}
+          HEALTH: ${{ needs.build.outputs.health }}
+        run: bash scripts/smoke-server-image.sh
+
+      - name: Build and push
+        id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ needs.build.outputs.context }}
+          file: ${{ needs.build.outputs.file }}
+          platforms: ${{ env.PLATFORMS }}
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ inputs.version }}
+            ${{ env.IMAGE }}:latest
+            ${{ env.HUB_IMAGE }}:${{ inputs.version }}
+            ${{ env.HUB_IMAGE }}:latest
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ inputs.version }}
+            org.opencontainers.image.licenses=${{ needs.build.outputs.license }}
+            org.opencontainers.image.title=${{ needs.build.outputs.title }}
+
+      - name: Attest provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+
+      - name: Tag the commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA"
+
+      - name: Summary
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          {
+            echo "### $IMAGE:$VERSION"
+            echo
+            echo "- Digest: \`$DIGEST\`"
+            echo "- Platforms: $PLATFORMS"
+            echo "- Tag: \`$TAG\`"
+            echo
+            echo "\`docker pull $IMAGE:$VERSION\` or \`docker pull $HUB_IMAGE:$VERSION\`"
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -7,6 +7,7 @@ import { useVault, VaultProvider } from "../hooks/useVault";
 import { useVaultRegistry, VaultRegistryProvider } from "../hooks/useVaultRegistry";
 import { RecoveryCodeDisplay } from "./components/RecoveryCodeDisplay";
 import { ErrorBoundary } from "./ErrorBoundary";
+import { DisplayProvider } from "./hooks/useDisplay";
 import { ThemeProvider } from "./hooks/useTheme";
 import { LocaleGate } from "./LocaleGate";
 import { RestoreShell } from "./screens/Restore/RestoreShell";
@@ -149,23 +150,25 @@ export default function OptionsApp({
 	const active = screen ?? new URLSearchParams(window.location.search).get("screen");
 	return (
 		<ErrorBoundary>
-			<LocaleGate preferredLocale={preferredLocale}>
-				<ThemeProvider>
-					<VaultRegistryProvider>
-						<VaultProvider>
-							{active === "import" || active === "import-backup" ? (
-								<Suspense fallback={null}>
-									<ImportShell onClose={onComplete} backupOnly={active === "import-backup"} />
-								</Suspense>
-							) : active === "restore" ? (
-								<RestoreShell onClose={onComplete} />
-							) : (
-								<SetupShell onComplete={onComplete} mobile={mobile} />
-							)}
-						</VaultProvider>
-					</VaultRegistryProvider>
-				</ThemeProvider>
-			</LocaleGate>
+			<DisplayProvider>
+				<LocaleGate preferredLocale={preferredLocale}>
+					<ThemeProvider>
+						<VaultRegistryProvider>
+							<VaultProvider>
+								{active === "import" || active === "import-backup" ? (
+									<Suspense fallback={null}>
+										<ImportShell onClose={onComplete} backupOnly={active === "import-backup"} />
+									</Suspense>
+								) : active === "restore" ? (
+									<RestoreShell onClose={onComplete} />
+								) : (
+									<SetupShell onComplete={onComplete} mobile={mobile} />
+								)}
+							</VaultProvider>
+						</VaultRegistryProvider>
+					</ThemeProvider>
+				</LocaleGate>
+			</DisplayProvider>
 		</ErrorBoundary>
 	);
 }

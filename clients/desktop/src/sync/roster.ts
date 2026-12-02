@@ -39,6 +39,7 @@ import {
 import type { VaultSyncPort } from "@core/sync/apply-remote";
 import { blobArrived } from "@core/sync/blob-arrivals";
 import { answerBlobStatus } from "@core/sync/blob-status";
+import { withSyncGroupLock } from "@core/sync/group-lock";
 import { activeDevices, mayEnroll, mergeRosters } from "@core/sync/roster";
 import { syncKeyFor } from "@core/sync/sync-keys";
 import {
@@ -119,11 +120,14 @@ export const syncTargetVaultId = activeVaultId;
  */
 export async function addToLocalRoster(vaultId: string, added: RosterPayload): Promise<void> {
 	const key = syncKeyFor(GROUP_KEY, vaultId);
-	const group = await desktopStorage.getMeta<GroupConfig>(key);
-	if (!group) return; // no group to add to; the invite was for a vault that has since gone
-	if (!added.devices.every((device) => mayEnroll(group.roster, device))) return;
-	await desktopStorage.setMeta(key, { ...group, roster: mergeRosters(group.roster, added) });
-	emit({ kind: "roster" });
+	const wrote = await withSyncGroupLock(async () => {
+		const group = await desktopStorage.getMeta<GroupConfig>(key);
+		if (!group) return false; // no group to add to; the invite was for a vault that has since gone
+		if (!added.devices.every((device) => mayEnroll(group.roster, device))) return false;
+		await desktopStorage.setMeta(key, { ...group, roster: mergeRosters(group.roster, added) });
+		return true;
+	});
+	if (wrote) emit({ kind: "roster" });
 }
 
 /** Each browser's link, by the device key it syncs as, learned when it passes sync's check over the
@@ -305,20 +309,30 @@ async function startRoster(): Promise<void> {
 			return g ? encodeRoster(g.roster) : "";
 		},
 		pushRemoteRoster: async (rosterJson) => {
-			const g = await desktopStorage.getMeta<GroupConfig>(groupMetaKey);
-			if (!g) return;
-			await desktopStorage.setMeta(groupMetaKey, {
-				...g,
-				roster: mergeRemoteRoster(g.roster, decodeRoster(rosterJson)),
+			const wrote = await withSyncGroupLock(async () => {
+				const g = await desktopStorage.getMeta<GroupConfig>(groupMetaKey);
+				if (!g) return false;
+				await desktopStorage.setMeta(groupMetaKey, {
+					...g,
+					roster: mergeRemoteRoster(g.roster, decodeRoster(rosterJson)),
+				});
+				return true;
 			});
+			if (!wrote) return;
 			emit({ kind: "roster" });
 			await endRemovedLinks(vaultId).catch(() => {});
 		},
 		fetchAdmission: () => admission.state(),
 		pushWaiting: async (json) => {
-			await admission.addWaiting(WaitingListSchema.parse(JSON.parse(json)));
+			// Heard by a session since torn down or retargeted: keep nothing it heard.
+			if (gen !== sessionGen) return { kept: [], full: [] };
+			const added = WaitingListSchema.parse(JSON.parse(json));
+			const kept = await withSyncGroupLock(() => admission.addWaiting(added));
 			emit({ kind: "roster" });
+			return kept;
 		},
+		isDeclined: (publicKey) => admission.isDeclined(publicKey),
+		hearingLog: admission.hearingLog,
 		fetchLocalPayload: async () => encodeEntriesPayload(await blobStore.readEntriesPayload()),
 		pushRemotePayload: async (json) => {
 			// Queue behind any merge already running: applyRemotePayload is a read-modify-write
@@ -481,13 +495,16 @@ export function mailboxVaultDeps(vaultId: string): {
 			waitingSigKeys(liveWaiting(await admission.waiting(), await readRoster())),
 		// Merged again into what is stored now, as P2P's roster push does.
 		async writeRoster(roster) {
-			const group = await desktopStorage.getMeta<GroupConfig>(groupMetaKey);
-			if (!group) return;
-			await desktopStorage.setMeta(groupMetaKey, {
-				...group,
-				roster: mergeRemoteRoster(group.roster, roster),
+			const wrote = await withSyncGroupLock(async () => {
+				const group = await desktopStorage.getMeta<GroupConfig>(groupMetaKey);
+				if (!group) return false;
+				await desktopStorage.setMeta(groupMetaKey, {
+					...group,
+					roster: mergeRemoteRoster(group.roster, roster),
+				});
+				return true;
 			});
-			emit({ kind: "roster" });
+			if (wrote) emit({ kind: "roster" });
 		},
 		async verifyRoster(rosterJson, keepWaiting) {
 			const local = await readRoster();
@@ -497,7 +514,8 @@ export function mailboxVaultDeps(vaultId: string): {
 				local,
 			);
 			if (keepWaiting && judged && judged.waiting.length > 0) {
-				await admission.addWaiting(judged.waiting);
+				const waiting = judged.waiting;
+				await withSyncGroupLock(() => admission.addWaiting(waiting));
 				emit({ kind: "roster" });
 			}
 			return judged?.roster ?? null;

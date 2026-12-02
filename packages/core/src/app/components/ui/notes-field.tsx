@@ -106,7 +106,7 @@ export const NotesField = forwardRef<HTMLTextAreaElement, TextAreaProps>(functio
 			<div
 				role="toolbar"
 				aria-label={t`Formatting`}
-				className="flex items-center gap-0.5 border-t border-input-border px-1.5 py-1"
+				className="flex flex-wrap items-center gap-0.5 border-t border-input-border px-1.5 py-1"
 				onMouseDown={(e) => e.preventDefault()}
 				onKeyDown={toolbarKey}
 			>

@@ -29,7 +29,7 @@ export const SelectField = forwardRef<HTMLSelectElement, SelectFieldProps>(funct
 					aria-invalid={invalid || undefined}
 					className={cn(
 						"peer relative block w-full appearance-none bg-transparent",
-						"px-3 pt-3 pb-3 pr-9 text-sm text-foreground cursor-pointer",
+						"px-3 pt-3 pb-3 pr-[calc(8px_+_28px*var(--icon-scale))] text-sm text-foreground cursor-pointer",
 						"outline-none",
 						"disabled:opacity-50 disabled:cursor-not-allowed",
 						className,
@@ -43,6 +43,7 @@ export const SelectField = forwardRef<HTMLSelectElement, SelectFieldProps>(funct
 					htmlFor={id}
 					className={cn(
 						"pointer-events-none absolute left-3 top-0 -translate-y-1/2 origin-[0]",
+						"whitespace-nowrap truncate max-w-[calc((100%_-_24px)/0.75)]",
 						"text-sm scale-75",
 						invalid ? "text-destructive" : "text-muted-foreground peer-focus:text-primary",
 					)}

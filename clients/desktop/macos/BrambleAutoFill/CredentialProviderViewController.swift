@@ -641,6 +641,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
 			child.view.removeFromSuperview()
 			child.removeFromParent()
 		}
+		appTextScale = readAppTextScale(in: groupContainer())
 		let hosting = NSHostingController(rootView: content)
 		addChild(hosting)
 		hosting.view.frame = view.bounds

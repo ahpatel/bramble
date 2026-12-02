@@ -13,6 +13,7 @@ import { usePlatform } from "../../../context/PlatformContext";
 import type { ConflictChoice, ConflictVersion, Entry } from "../../../hooks/useVault";
 import type { EntryConflict } from "../../../sync";
 import { formatDateTime } from "../../../util/format-date";
+import { breakable } from "../../components/ui/breakable";
 import { Button } from "../../components/ui/button";
 import { getEntryMode } from "../../entry-modes";
 import { AttachmentsDetail } from "../../entry-modes/attachments";
@@ -154,18 +155,22 @@ export function EntryDetail({
 			)}
 
 			<div className="rounded-lg border border-border/50 bg-card/50 backdrop-blur-sm overflow-hidden">
-				<div className="p-4 space-y-3">
-					<div className="flex items-center gap-3">
-						<div className="flex items-center justify-center w-10 h-10 rounded-lg bg-linear-to-br from-primary/20 to-primary/10 shadow-sm shrink-0">
+				<div className="p-4 space-y-3 @container">
+					{/* With large text and little width, Edit goes under the name and the avatar goes,
+					    so the name gets the whole line. */}
+					<div className="flex items-center gap-3 @max-[17rem]:flex-wrap">
+						<div className="icon-sized flex items-center justify-center w-10 h-10 rounded-lg bg-linear-to-br from-primary/20 to-primary/10 shadow-sm shrink-0 @max-[17rem]:hidden">
 							{initials ? (
 								<span className="text-sm text-primary">{initials}</span>
 							) : (
 								<Icon className="w-4 h-4 text-primary" />
 							)}
 						</div>
-						<div className="min-w-0 flex-1">
+						<div className="min-w-0 flex-1 @max-[17rem]:basis-full">
 							<h2 className="text-base truncate">{entry.name}</h2>
-							{subtitle && <p className="text-xs text-muted-foreground truncate">{subtitle}</p>}
+							{subtitle && (
+								<p className="text-xs text-muted-foreground truncate">{breakable(subtitle)}</p>
+							)}
 						</div>
 						<Button
 							variant="secondary"
@@ -193,7 +198,7 @@ export function EntryDetail({
 
 				{/* Absent on entries written before timestamps existed; backfilled on the next edit. */}
 				{(entry.createdAt !== undefined || entry.updatedAt !== undefined) && (
-					<div className="px-4 py-2.5 border-t border-border/50 flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-muted-foreground">
+					<div className="px-4 py-2.5 border-t border-border/50 flex flex-wrap gap-x-3 gap-y-0.5 text-2xs text-muted-foreground">
 						{entry.createdAt !== undefined && (
 							<span>{t`Created ${formatDateTime(entry.createdAt)}`}</span>
 						)}

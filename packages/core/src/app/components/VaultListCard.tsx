@@ -19,7 +19,7 @@ export interface VaultListCards {
 	supportAsk: SupportAsk | null;
 	reviewNudge: ReviewNudge | null;
 	defaultManager: { onAccept(): void; onDismiss(): void } | null;
-	/** A device this one can't check yet: asks for the master password once it is typed. */
+	/** A device waiting to sync with this one: opens Settings, where it is let in or removed. */
 	waitingDevice: WaitingDeviceNotice | null;
 }
 
@@ -51,7 +51,7 @@ export function VaultListCard({ cards }: { cards: VaultListCards }) {
 			<WaitingDeviceCard
 				notice={{
 					...waitingDevice,
-					onEnterPassword: closing(waitingDevice.onEnterPassword),
+					onOpen: closing(waitingDevice.onOpen),
 					onClose: closing(waitingDevice.onClose),
 				}}
 			/>

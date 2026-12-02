@@ -7,6 +7,7 @@ import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.text.Editable
 import android.text.InputType
+import android.text.TextUtils
 import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
@@ -113,7 +114,7 @@ class AutofillUnlockActivity : BrambleUnlockActivity() {
         header.addView(TextView(this).apply {
             text = getString(R.string.app_name)
             setTextColor(color(R.color.bramble_af_foreground))
-            textSize = 19f
+            rowHeading(19f)
             setTypeface(typeface, Typeface.BOLD)
             setPadding(dp(10), 0, 0, 0)
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
@@ -216,31 +217,44 @@ class AutofillUnlockActivity : BrambleUnlockActivity() {
             setPadding(dp(12), dp(12), dp(12), dp(12))
             isClickable = true
         }
+        // The chip grows at half the text's rate, as the app's icons do.
+        val chipSize = (dp(40) * (1 + (resources.configuration.fontScale - 1) / 2)).toInt()
         val chip = TextView(this).apply {
             setTextColor(color(R.color.bramble_af_foreground))
             textSize = 14f
             gravity = Gravity.CENTER
             setTypeface(typeface, Typeface.BOLD)
             background = roundedFill(color(R.color.bramble_af_chip), color(R.color.bramble_af_chip))
-            layoutParams = LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(12) }
+            layoutParams = LinearLayout.LayoutParams(chipSize, chipSize).apply { marginEnd = dp(12) }
         }
         rowView.addView(chip)
-        val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val texts = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
         val title = TextView(this).apply {
             setTextColor(color(R.color.bramble_af_foreground))
             textSize = 16f
             setTypeface(typeface, Typeface.BOLD)
-            maxLines = 1
+            oneLineUnlessLarge()
         }
         val username = TextView(this).apply {
             setTextColor(color(R.color.bramble_af_muted))
             textSize = 13f
-            maxLines = 1
+            oneLineUnlessLarge()
         }
         texts.addView(title)
         texts.addView(username)
         rowView.addView(texts)
         return wrapRow(rowView).apply { tag = RowViews(rowView, chip, title, username) }
+    }
+
+    /** One line with an ellipsis at the default text size; above it, the whole name, wrapped, as
+     * the app shows it (docs/display-accessibility.md). */
+    private fun TextView.oneLineUnlessLarge() {
+        if (textLarge) return
+        maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
     }
 
     private fun bindRow(view: View, login: AutofillLogin) {
@@ -282,7 +296,7 @@ class AutofillUnlockActivity : BrambleUnlockActivity() {
         header.addView(TextView(this).apply {
             text = getString(R.string.af_new_login)
             setTextColor(color(R.color.bramble_af_foreground))
-            textSize = 19f
+            rowHeading(19f)
             setTypeface(typeface, Typeface.BOLD)
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         })
@@ -345,20 +359,6 @@ class AutofillUnlockActivity : BrambleUnlockActivity() {
         setText(value)
     }
 
-    private fun labelled(labelRes: Int, input: View) = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(0, 0, 0, dp(12))
-        input.id = View.generateViewId()
-        addView(TextView(this@AutofillUnlockActivity).apply {
-            labelFor = input.id // TalkBack names the field by this label
-            text = getString(labelRes)
-            setTextColor(color(R.color.bramble_af_muted))
-            textSize = 13f
-            setPadding(0, 0, 0, dp(6))
-        })
-        addView(input)
-    }
-
     private fun complete(login: AutofillLogin) {
         val uri = assocUri
         // Not one the app hasn't saved yet: there is no entry to add the site to.
@@ -386,7 +386,7 @@ class AutofillUnlockActivity : BrambleUnlockActivity() {
         card.addView(TextView(this).apply {
             text = getString(R.string.af_assoc_title)
             setTextColor(color(R.color.bramble_af_foreground))
-            textSize = 18f
+            heading(18f)
             setTypeface(typeface, Typeface.BOLD)
             setPadding(0, 0, 0, dp(8))
         })

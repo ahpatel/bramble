@@ -44,5 +44,8 @@ enum BrambleVault {
 	// handoffs; AppGroupHandoff drains them once.
 	static let pendingPasskeysKey = "autofill.pendingPasskeys"
 	static let pendingAssociationsKey = "autofill.pendingAssociations"
+	// Settings' Text size when it is a step rather than System, as a Double (1 is the default
+	// size); absent for System. The app writes it, and the extension draws at it.
+	static let textSizeKey = "display.textSize"
 
 }

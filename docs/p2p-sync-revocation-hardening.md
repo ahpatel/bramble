@@ -454,10 +454,10 @@ both `true`, and no setting turns them off.
 
 **A device with no key waits, it doesn't trust.** A device that hasn't had its master password typed
 since updating can check nothing, so it refuses new devices: each goes on a waiting list, a card under
-the vault list asks for the master password, and the mailbox keeps that device listed. The card can be
-closed and never gates the vault; a synced vault must have a master password and can't turn it off, so
-asking for it is fair. A vault that began syncing with a key before 2026-11-04 and has no password is
-told to turn one on.
+the vault list asks for the master password, and the mailbox keeps that device listed when a record
+names it. The card can be closed and never gates the vault; a synced vault must have a master
+password and can't turn it off, so asking for it is fair. A vault that began syncing with a key
+before 2026-11-04 and has no password is told to turn one on.
 
 **A device on an old password doesn't invite.** It is behind when links lead from its key to another
 key and no links lead back, and then it asks for the password to be changed there first. A change
@@ -466,7 +466,9 @@ publishes its link only after the new slot is saved, so a failed save publishes 
 
 **Legacy fields.** New builds publish no `admissionKey` and attach no `admission`, and a device removes
 a legacy `admission` from its own entry when it re-stamps it. An entry on a revoked key lives only
-while a kept `admit` record names it.
+while a kept `admit` record names it, so a record a device already holds for such a member is kept
+whatever its key: typing a master password that differs from the one the record was signed under
+(after a recovery-code reset, say) must not drop the desktop app that paired again with its old key.
 
 **Rollout.** One release, on every target, with both flags on. A device on an older build keeps the
 old rules until it updates: it accepts any device a member adds, and an updated device won't add it as
@@ -499,6 +501,206 @@ device whose holder knows the current password can still sign records: revocatio
 separate work, as is who may remove devices. Every member, current or former, holds the admission key
 and can guess the password offline against it, which its copy of the vault's password slot already
 allows.
+
+### A device the roster doesn't hold (2026-12-01)
+
+A device closed every peer missing from its own roster before any roster changed hands, so it could
+learn of a new member only from a member it already accepted. If that member went offline first, the
+new members were refused for good and neither side said so. A report of 2026-12-01 had a Firefox
+whose only accepted peer, a Windows desktop, was out of reach, refusing an Android and a Firefox that
+had joined after it last synced. Issue #205 was the same gap.
+
+**It is heard out, over the relay.** The session finishes the Noise handshake with such a peer, which
+proves it holds the key it claims, and reads the first message every version sends after one, its
+envelope, a frame at a time. Only the roster in it is kept: this build sends its roster ahead of its
+vault, so a hearing stops there, and a released build's roster is found behind its vault without the
+vault being parsed or kept. From that roster it takes only the peer's own entry, signed by it, and
+the records naming that entry (with a key, only those under a key this device trusts: anyone holding
+the group key can sign one under a key it made up; without one, every record naming it, to check
+once the password is typed, when those it doesn't trust are dropped), and keeps the device as having
+introduced itself. It sends nothing: a heard peer is a type that can be read and closed but not
+written to. It merges nothing: no removal,
+no other device and none of the entries count. Released peers need no change, since they see an
+ordinary session that closes. Nobody is heard over the desktop app's local link: the link carries no
+vault and the desktop has one identity for all its vaults, so a browser syncing another vault there
+would be kept waiting in this one, where it could never be let in.
+
+**The user lets it in.** A record under a trusted key naming it is not enough on its own. Today a
+member's roster carries every new device in, so some member's user approved it when pairing; a device
+that only vouches for itself has no such approval. Letting it in automatically would let anyone with
+the group key and the master password join unasked, for instance the finder of a lost device that
+was removed, who today stays out even knowing the password. So:
+
+- **Its own records never count without the tap** on this build, however they arrive: in a hearing,
+  in its own mailbox post, or alongside what a member's roster said of it. Records count without a
+  tap only when they arrive in a member's roster. An introduction lends a member's entry nothing and
+  takes nothing from it: a member's word with records stands over the device's own, one with none
+  adds nothing to it, and records only ever pass between two of the device's own words about the
+  very same device, id and keys alike. So a device desktop 0.23.0 named, which strips records, waits
+  for the user's tap once it introduces itself with a record this device trusts. Over the mailbox, a
+  sender the roster doesn't hold is refused, and asked for a snapshot once a member's roster or the
+  user lets it in.
+- **Released builds don't hold to this over the mailbox.** Chrome 1.44.0 and 1.45.0, desktop 0.23.0,
+  Android 0.36.0 and iOS 1.31.0 don't check that a sender is a member: they merge the roster in a
+  listed sender's post, its own record included, and pass the device on in their roster with that
+  record, which then lets it in here too. So this build lists with the mailbox only waiting devices a
+  member's roster named with a record, never one that introduced itself or one named with none
+  (desktop 0.23.0 names devices with none). A released build still lists every device on its own
+  waiting list, so until those builds update, a device with the group key and the master password
+  that one of them lists, or that desktop 0.23.0 accepted, can get in by its own post.
+- Settings > Sync shows each waiting device by 16 characters of its key in fours, 96 bits, as each
+  member's row does, so the user can compare it with the same device's row elsewhere: no one can make
+  another key match that many, where the 8 shown before could be found by trying keys. Nothing a
+  device says of itself is shown: one that introduced itself is "A device", with no name and no date,
+  in Settings and on the card; one a member's roster named shows the name and date that roster gave.
+- With a key and a trusted record naming it, **Let in** sits beside Remove, with "Let it in if it's
+  yours." The card under the vault list opens Settings > Sync; it never lets a device in itself.
+  Without a key yet, Let in asks for the master password first, then lets it in if a record under the
+  derived key names it.
+- Let in and Remove act on the device the user saw: they carry its id and keys, and Remove whether it
+  only introduced itself, and refuse, saying so, when what waits under that id has changed since.
+- Typing the master password lets in waiting devices a member's roster brought with a record this
+  device trusts, never these.
+- Let in checks again against the roster it writes into: a key the group removed since, or one a
+  member holds under another id, stays out, and neither the row nor the card offers it. Only a
+  member's roster brings a removed key back.
+- Let in, the password box and the card say when something didn't happen, including when this device
+  can't check new devices at all.
+
+**A device with no record of its own** can't be let in by a tap, and is shown anyway. Desktop 0.23.0
+strips records; a build before admission never had one; a current device has none until its master
+password is typed there once, which a device unlocked with biometrics may not have done since it
+updated. Such a device, or one whose records this device doesn't trust, is shown in Settings > Sync by
+its key alone, "A device is trying to sync with this one.", with "Open Bramble on your other devices
+and enter your master password there.", with Remove, and never with Let in: typing the password
+there signs the record a tap can use, and it is heard again half an hour later for it. At most two
+such rows, the ones heard last, kept for a day after, in room the other waiting devices leave. A
+device that introduced itself while this one had no key keeps its records until the key is there:
+when the master password is typed here, and whenever devices are added to the list after, records
+under a key this device doesn't trust are dropped, and it becomes one of these. On the device itself,
+with no key and no record naming it, the card under the vault list asks for the master password,
+since others that don't hold it can't tell it was added. Desktop 0.23.0 has no master password
+prompt for this: it has to update first. A device a member's roster named with no record shows "Open
+Bramble on that device and enter your master password there.", which fits a current device as well
+as an old one.
+
+**Remove declines it here alone.** The devices a hearing turns up are mostly the user's own, and a
+removal in the roster would evict that device from every member, on the word of the one device that
+didn't know it. Remove on a device that only introduced itself forgets it on this device and keeps
+it from waiting or being shaken hands with again; nothing goes into the roster, and a member's roster
+can still bring it. Remove on a device a member named still removes it for the group.
+
+**Kept apart from older builds.** Devices that only introduced themselves, and those declined, live
+under `sync.introduced`, which no released build reads. `sync.waiting` keeps only devices a member's
+roster named, in the format released builds read and write. A released build drops what it doesn't
+know, so after a downgrade it would let any device on `sync.waiting` in at the next master password
+and list it with the mailbox; it can't do that to devices it never sees. They are back after the
+update. A downgraded build doesn't remove `sync.introduced` when the vault is deleted.
+
+**Refused outright,** with no waiting: a claimed key not shaped like one, a key the group removed and
+one the user declined (all before the handshake), a removed id, an id a member holds under another
+key, an entry carrying a member's key, a stamp in the future, a signature that fails, and anything
+past the bounds below.
+
+**Bounds,** because anyone holding the group key can knock:
+
+- **What is kept.** An id and stamp shaped like a device id, at most 64 characters, a name of at most
+  64, keys shaped like keys, no legacy admission, and at most four records naming it, each of at most
+  16 devices and 4 KiB, those naming it alone first. Every roster's strings are bounded too, far above
+  anything a released build writes: ids and nodes 128 characters, keys and names 256, signatures
+  16 KiB, and a date the date a Date can hold (8.64e15 ms), since dates are shown and one past it
+  can't be. An item past them is dropped on its own, keeping the rest of the roster; released builds
+  never write one, and the screens show a date that still can't be formatted as nothing rather than
+  failing.
+- **How big a member's roster may make this one.** 256 devices, 4096 removals by id and as many by
+  key, 1024 records: far past any group's (a mailbox lists 64). A roster that would take this
+  device's past one is refused whole, as one that fails its checks is: ours stays as it was and its
+  entries still merge. One already past a cap isn't frozen, only kept from growing.
+- **What is read.** At most 16 MiB of the first message, a frame at a time, and a roster of at most
+  1 MiB. Its first frame must come within ten seconds of the handshake, and the rest at 16 KiB a
+  second on average, two minutes at most: every version sends at once, a released one its whole vault
+  first, far faster than that. Judging what it sent and keeping its device take thirty seconds each
+  at most. Anything that isn't a sync envelope is refused as soon as it shows.
+- **How many.** One at a time per session, from its handshake to the end of its hearing; a turn is
+  given back past its cap whatever is stuck. A stranger that knocks meanwhile is turned away before
+  any handshake and waits in line, eight at most, and the turn is kept for the first in line while it
+  keeps coming back (a released build knocks every thirty seconds; one gone forty-five leaves the
+  line). So one knocker returning under a new key each time can't keep a real device out; many at
+  once can (see Residuals). At most eight devices kept waiting in ten minutes: refusals, failures
+  and devices with no record don't count, the last whether there was room for them or not, so junk
+  refused at once can't close the window. Before the handshake, reading the hearing log and whether
+  the user declined the stranger take five seconds at most: a log not read in time is an empty one,
+  and a declined check not answered means it isn't heard this time. Only the relay session hears; the
+  desktop app and the extension also run a session over their link, which doesn't. So these are per
+  device.
+- **When again.** Six hours after one was kept waiting; half an hour after one with no record, kept
+  or not; a day after a final refusal, or as soon as this device's roster changes; ten minutes after
+  a hearing that failed on the way or found the list full, doubling each time up to six hours. The
+  vault keeps this (`sync.hearings`, 256 devices at most, the latest kept), so a lock and unlock or
+  Sync now doesn't hear a refused device again at once.
+- **After a hearing.** What the peer still sends is read and dropped until it has been quiet for
+  twenty seconds, a minute at most: over the relay nothing tells it this end closed, and its next
+  frame would open another connection. The hearing's Noise session is dropped. A session that stops
+  ends its hearings and keeps nothing they heard, and each host drops what a session heard once that
+  session or its vault has moved on.
+- **On the waiting list.** Eight at most, devices a member named ahead of those that introduced
+  themselves, and devices the roster now holds or removed forgotten first. A device's word never
+  replaces what a member's roster said of that id, nor another device's word under it. With a key,
+  a device that introduced itself keeps only records under a key this device trusts. Where this
+  device's admission state can't be read (the extension's offscreen document asks the background
+  for it), the hearing fails and keeps nothing, rather than taking the failure for "no key yet".
+- **Its Noise session.** Dropped when a hearing ends, and when a handshake fails or stalls, even one
+  the crypto host makes after the attempt was given up. The host keeps 64 handshakes in progress and
+  1024 sessions at most, the oldest of each going first. A member's session, in entry and file sync
+  alike, is dropped when the peer is reaped, removed or gone, when the same device connects again,
+  and when the session stops, so live ones aren't pushed out. A send that fails all the same lets
+  that peer go, to connect again, and the others still get theirs.
+
+**One writer at a time.** The group, the admission state and both lists are written by the app's
+screens, the sync host, the mailbox and the enrollment host, each reading, merging and writing back.
+Each holds one lock around its read and the write that follows: a Web Lock, which an extension's
+popup, options page, offscreen document and background share, or a promise chain where there are no
+Web Locks. Let in reads the roster again inside it. Slow native work stays outside it: the admission
+key's Argon2 and the signing of this device's entry and record run first, and the lock is taken only
+to store what they made, once the group, slot and entry are checked to be the ones it was made for.
+This device's sync key, a credential-store read on the desktop, is read before it, and the host is
+told the roster changed after it (an IPC per browser link on the desktop), within ten seconds: the
+change stands either way, and the host looks again when sync next starts.
+Leaving a group, on Disconnect or when the desktop app's group removed this browser and it links
+again, removes the group, the admission state, both lists and the hearing log together, under it.
+
+**Synced means both ways.** A member counts as synced, for the log line and for the desktop link's
+proof, only once its first envelope arrives. A device that only heard this one out sends nothing.
+Released builds still log "synced with" at the handshake, so one that this device only heard out
+says it synced: that line is theirs, and goes once they update.
+
+**Residuals.** Someone holding the group key, with no password, can:
+
+- keep a real device from being heard for as long as they keep at it, by knocking with many keys at
+  once so the line stays full before it gets a place. A knock costs them almost nothing: a key they
+  claim, with no handshake and no key pair behind it. A made-up key holds the turn about fifteen
+  seconds by never answering the handshake; a real key pair, free to make, holds it up to two
+  minutes by trickling an envelope at sixteen KiB a second. In a test, ten made-up keys knocking
+  twice a second kept a real device unheard for half an hour, and would have for as long as they
+  went on. Giving the turn only once a key is proved would not help: a made-up key is told from a
+  real one only by the handshake, so the wait would move to the handshakes, which are bounded for
+  the same reason, and a real key pair costs nothing. Nothing they send is kept on a device with a
+  key; the real device is heard once they stop, and a member's roster that names it brings it in
+  meanwhile.
+- keep the two rows for devices with no record full of their own keys. The advice there is the same
+  for any device, entering the password on the user's own devices is what lets a real one in, and
+  Remove turns each away here for good.
+- on a device with no key yet, which can't check records, fill the waiting list's eight places and
+  the eight in ten minutes with records under keys they made up. Once the password is typed there,
+  those records are dropped at once, and what is left is at most two rows with no record, for a day.
+
+Two devices that don't know each other still can't meet, since neither speaks first. A
+device on a released build keeps refusing in silence until it updates. A re-added device on a removed
+key can't introduce itself: a member's roster has to bring it. A released build whose envelope tops
+16 MiB, a vault of many thousands of entries, can't introduce itself; once updated it sends its roster
+first. A browser that joined from another device, linked to a desktop app that doesn't know it, can't
+introduce itself to that desktop, which hears only over the relay while the browser leaves the
+desktop to the link; a member that knows both brings it.
 
 ### Pairing proves the password (2026-11-27)
 

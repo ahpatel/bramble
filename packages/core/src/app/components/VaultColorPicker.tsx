@@ -62,10 +62,14 @@ export function VaultColorPicker({
 						e.preventDefault();
 						step(c, by);
 					}}
+					// The colour is the choice, so a Windows contrast theme mustn't paint over it; the
+					// ring it draws the chosen one with goes too, so that one gets an outline.
 					className={cn(
-						"w-7 h-7 rounded-full ring-offset-2 ring-offset-background transition-shadow",
+						"w-7 h-7 rounded-full ring-offset-2 ring-offset-background transition-shadow forced-colors:forced-color-adjust-none",
 						vaultColorClass(c).swatch,
-						value === c ? "ring-2 ring-foreground" : "hover:ring-2 hover:ring-border",
+						value === c
+							? "ring-2 ring-foreground forced-colors:outline-2 forced-colors:outline-offset-2 forced-colors:outline-[CanvasText]"
+							: "hover:ring-2 hover:ring-border",
 					)}
 				/>
 			))}

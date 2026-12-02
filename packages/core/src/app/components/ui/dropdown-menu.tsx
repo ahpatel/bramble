@@ -20,6 +20,9 @@ interface DropdownMenuProps {
 	/** Which edge the panel hangs from. */
 	align?: "left" | "right";
 	className?: string;
+	/** On the element that holds the button and its panel, e.g. `min-w-0` so a long label can
+	 * shrink in a flex row. */
+	rootClassName?: string;
 	panelClassName?: string;
 	children: ReactNode;
 }
@@ -34,6 +37,7 @@ export function DropdownMenu({
 	disabled,
 	align = "right",
 	className,
+	rootClassName,
 	panelClassName,
 	children,
 }: DropdownMenuProps) {
@@ -57,7 +61,7 @@ export function DropdownMenu({
 	}, [open]);
 
 	return (
-		<div className="relative" ref={ref}>
+		<div className={cn("relative", rootClassName)} ref={ref}>
 			<Button
 				variant={variant}
 				size={size}

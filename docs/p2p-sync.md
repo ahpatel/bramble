@@ -584,12 +584,13 @@ Source of truth is the persisted `sync.group` roster.
   hooks). So a removal (or an enrollment) fans out to peers and converges; the receiver merges +
   persists and nudges the popup (`SYNC_EVENT {kind: "roster"}`). Bridged on both hosts: extension
   offscreen↔background (`SYNC_LOCAL_ROSTER` / `SYNC_APPLY_ROSTER`), mobile sync-manager direct.
-- **A new device reaches the group through a device both sides trust.** Gossip runs after
-  roster-auth, so a device whose key isn't in a peer's roster can't tell that peer about itself: the
-  peer closes, and the newcomer logs `handshake timed out` 15s later. It stays shut out until a
-  device in both rosters is online at the same moment as that peer. One envelope from it is enough:
-  `applyRoster` looks again when the envelope carried the inviter's first admission key alongside the
-  device it admitted, because the sender won't resend for 10 minutes. Issue #205.
+- **A new device reaches the group through a device both sides trust, or the user.** Gossip runs
+  after roster-auth, so a peer missing from a device's roster can't be merged from its own word. It
+  is heard out instead, over the relay: the handshake proves its key, its first envelope's roster
+  yields its own signed entry and the records naming it, it is sent nothing, and it waits on that
+  device until the user lets it in from Settings > Sync or a member's roster brings it. Remove there
+  declines it on that device alone. See p2p-sync-revocation-hardening.md, "A device the roster
+  doesn't hold". Issue #205 and the report of 2026-12-01.
 - **No re-auth on remove (by choice).** The panel is already behind an unlocked vault (the actor
   can read every secret), revoke is not a wipe, and it's reversible by re-pairing, so a
   *confirmation* is the right bar, not a master-password/biometric step-up. Add the step-up when

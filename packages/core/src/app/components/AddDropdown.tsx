@@ -53,7 +53,8 @@ export function AddDropdown({ onCreate }: AddDropdownProps) {
 			</Button>
 
 			{isOpen && (
-				<div className="absolute right-0 mt-2 w-64 rounded-lg border border-border/50 bg-card shadow-xl shadow-black/10 overflow-hidden z-50">
+				// 16rem, so it widens with the text; never past the window.
+				<div className="absolute right-0 mt-2 w-[16rem] max-w-[calc(100vw_-_2rem)] rounded-lg border border-border/50 bg-card shadow-xl shadow-black/10 overflow-hidden z-50">
 					{modeList.map((mode) => {
 						const Icon = mode.icon;
 						return (
@@ -63,7 +64,7 @@ export function AddDropdown({ onCreate }: AddDropdownProps) {
 								onClick={() => handleItemClick(mode.type)}
 								className="w-full flex items-start gap-3 px-4 py-3 hover:bg-primary/5 transition-colors text-left border-b border-border/30 last:border-b-0 focus-visible:-outline-offset-2"
 							>
-								<div className="flex items-center justify-center w-8 h-8 rounded-lg bg-primary/10 mt-0.5">
+								<div className="icon-sized flex items-center justify-center w-8 h-8 rounded-lg bg-primary/10 mt-0.5 shrink-0">
 									<Icon className="w-4 h-4 text-primary" />
 								</div>
 								<div className="flex-1 min-w-0">

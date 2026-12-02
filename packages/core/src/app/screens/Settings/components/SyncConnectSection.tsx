@@ -24,6 +24,7 @@ import {
 	waitingName,
 	waitingReason,
 } from "../../../../sync/admission-store";
+import { leaveGroup } from "../../../../sync/sync-keys";
 import { deriveIceUrl } from "../../../../sync/transport/ice";
 import { DEFAULT_RELAY, relayOrDefault } from "../../../../sync/transport/relay-url";
 import { formatAgo, formatDate } from "../../../../util/format-date";
@@ -37,7 +38,7 @@ import { TextField } from "../../../components/ui/text-field";
 import { useDeviceNames } from "../../../hooks/useDeviceNames";
 import { MailboxCheckIn, MailboxSection, useMailboxCheckIns } from "./MailboxSection";
 import { Row, Section } from "./primitives";
-import { deviceNamer, fullStamp, shortKey, shortStamp } from "./sync-log";
+import { deviceNamer, fingerprint, fullStamp, shortStamp } from "./sync-log";
 
 const inputClass =
 	"w-full px-3 py-1.5 text-xs font-mono rounded-lg border border-input-border bg-transparent focus:outline-none focus:border-primary";
@@ -54,7 +55,15 @@ interface LogLine {
 }
 const logLine = (text: string): LogLine => ({ at: Date.now(), text });
 
-const addedOn = (ms: number): string => formatDate(ms);
+/** A device's key, and when it was added when that's a date. */
+function KeyAndDate({ publicKey, addedAt }: { publicKey: string; addedAt?: number }) {
+	if (addedAt === undefined || !formatDate(addedAt)) return fingerprint(publicKey);
+	return (
+		<Trans>
+			{fingerprint(publicKey)} · added {formatDate(addedAt)}
+		</Trans>
+	);
+}
 
 /** m:ss for the invite countdown. */
 const mmss = (seconds: number): string =>
@@ -106,6 +115,7 @@ export function SyncConnectSection() {
 		inviteDevice,
 		removeDevice,
 		removeWaitingDevice,
+		letInWaitingDevice,
 		verifyMasterPassword,
 		confirmSyncPassword,
 	} = useVaultActions();
@@ -239,7 +249,7 @@ export function SyncConnectSection() {
 	// key covers that and the background's own merges. A no-op where subscribeMeta is absent; those
 	// hosts emit the in-process "roster" event handled above.
 	useEffect(() => {
-		const offs = ["sync.group", "sync.admission", "sync.waiting"].map((k) =>
+		const offs = ["sync.group", "sync.admission", "sync.waiting", "sync.introduced"].map((k) =>
 			storage.subscribeMeta?.(syncKey(k), () => void refreshGroupRef.current()),
 		);
 		return () => {
@@ -401,8 +411,14 @@ export function SyncConnectSection() {
 	// "Add device" entry point: confirm the master password first (it admission-signs the joiner).
 	// The same prompt derives this device's admission key when it has none yet.
 	const [gateFor, setGateFor] = useState<"invite" | "confirm">("invite");
-	const openGate = (purpose: "invite" | "confirm") => {
+	// A device to let in once the password is typed: one that introduced itself, on a device with no key.
+	const [letInAfter, setLetInAfter] = useState<RosterEntry | null>(null);
+	/** The waiting device a Let in last failed for, and one a Remove was refused for. */
+	const [letInFailed, setLetInFailed] = useState<string | null>(null);
+	const [removeRefused, setRemoveRefused] = useState<string | null>(null);
+	const openGate = (purpose: "invite" | "confirm", letIn: RosterEntry | null = null) => {
 		setGateFor(purpose);
+		setLetInAfter(letIn);
 		setGatePassword("");
 		setGateError(null);
 		setPwGateOpen(true);
@@ -414,23 +430,54 @@ export function SyncConnectSection() {
 	const confirmGate = async () => {
 		setGateBusy(true);
 		setGateError(null);
+		let standing: Awaited<ReturnType<typeof confirmSyncPassword>>;
 		try {
-			const ok =
+			standing =
 				gateFor === "confirm"
 					? await confirmSyncPassword(gatePassword)
-					: await verifyMasterPassword(gatePassword);
-			if (!ok) {
-				setGateError(t`Incorrect master password`);
-				return;
-			}
-			const password = gatePassword;
-			setPwGateOpen(false);
-			setGatePassword("");
-			if (gateFor === "confirm") await refreshGroup();
-			else await addDevice(password);
+					: (await verifyMasterPassword(gatePassword))
+						? "ready"
+						: "wrong";
+		} catch {
+			setGateError(t`Something went wrong. Please try again.`);
+			return;
 		} finally {
 			setGateBusy(false);
 		}
+		if (standing === "wrong") return void setGateError(t`Incorrect master password`);
+		if (standing === "unsupported") {
+			return void setGateError(t`This device can't check new devices.`);
+		}
+		const password = gatePassword;
+		setPwGateOpen(false);
+		setGatePassword("");
+		if (gateFor === "invite") {
+			await addDevice(password);
+			return;
+		}
+		if (letInAfter !== null) await letInNow(letInAfter);
+		await refreshGroup().catch(() => {});
+	};
+	/** Let in the waiting device the user saw, and say so when that didn't happen: one that changed
+	 * since is refused. */
+	const letInNow = async (seen: RosterEntry) => {
+		setLetInFailed(null);
+		const done = await letInWaitingDevice(seen).catch(() => false);
+		if (!done) setLetInFailed(seen.id);
+		await refreshGroup().catch(() => {});
+	};
+	const letIn = (seen: RosterEntry) =>
+		admission === null ? openGate("confirm", seen) : letInNow(seen);
+	/** Turn away the waiting device the user saw: refused, and said so, when it changed since. */
+	const removeWaiting = async (w: WaitingDevice) => {
+		setRemoveRefused(null);
+		try {
+			const done = await removeWaitingDevice({ entry: w.entry, introduced: w.introduced === true });
+			if (!done) setRemoveRefused(w.entry.id);
+		} catch (e) {
+			note(`error: ${(e as Error).message}`);
+		}
+		await refreshGroup().catch(() => {});
 	};
 	const remove = async (d: RosterEntry) => {
 		setRemovingId(null);
@@ -465,10 +512,8 @@ export function SyncConnectSection() {
 			await shell.stopSyncSpike(); // halt enrollment + ongoing sync on this host
 			// Remove THIS vault's group (namespaced), matching what refreshGroup + the sync engine
 			// read; removing the flat "sync.group" left the namespaced key so the panel stayed "Synced".
-			await storage.removeMeta(syncKey("sync.group")); // leave the group: nothing to resume
-			// This device's place in that group's admission goes with it.
-			await storage.removeMeta(syncKey("sync.admission"));
-			await storage.removeMeta(syncKey("sync.waiting"));
+			// Leave the group, nothing to resume, and this device's place in its admission with it.
+			await leaveGroup(storage, syncKey);
 			await refreshGroup();
 			note("✅ Disconnected — this device is now offline-only.");
 		});
@@ -581,25 +626,100 @@ export function SyncConnectSection() {
 							</p>
 						)}
 						{(group ? liveWaiting(waiting, group.roster) : []).map((w) => {
-							const label = waitingName(nameOf(w.entry)) || t`A device`;
+							// What a device says of itself isn't shown: only what a member's roster said.
+							const label = w.introduced
+								? t`A device`
+								: waitingName(nameOf(w.entry)) || t`A device`;
 							const reason = waitingReason(w, admission?.key ?? null, records);
+							// Nothing it sent is shown but its key, and nothing here lets it in: its own
+							// master password, typed there, signs what lets it in. Remove declines it here.
+							if (reason === "unvouched")
+								return (
+									<div key={w.entry.id} className="-mt-2 text-xs">
+										<div className="flex items-center justify-between gap-2">
+											<div className="min-w-0">
+												<p>{t`A device is trying to sync with this one.`}</p>
+												<p className="text-muted-foreground font-mono">
+													{fingerprint(w.entry.publicKey)}
+												</p>
+											</div>
+											<Button
+												variant="secondary"
+												size="sm"
+												aria-label={t`Remove ${label || "device"}`}
+												onClick={() => void removeWaiting(w)}
+												className="shrink-0"
+											>
+												<Trans>Remove</Trans>
+											</Button>
+										</div>
+										<p className="text-muted-foreground">
+											<Trans>
+												Open Bramble on your other devices and enter your master password there.
+											</Trans>
+										</p>
+										{removeRefused === w.entry.id && (
+											<p className="text-destructive">
+												<Trans>Couldn't remove it. It changed: look again.</Trans>
+											</p>
+										)}
+									</div>
+								);
+							// Let in where it can work: a record this device trusts names it, or, before this
+							// device has a key, one that introduced itself with a record to check once the
+							// password is typed. See docs/p2p-sync-revocation-hardening.md, "A device the
+							// roster doesn't hold".
+							const offerLetIn =
+								reason === "ready" ||
+								(w.introduced === true && reason === "no_key" && w.records.length > 0);
 							return (
 								<div key={w.entry.id} className="-mt-2 text-xs">
 									<div className="flex items-center justify-between gap-2">
-										<p>{t`${label} is waiting to sync with this device`}</p>
-										<Button
-											variant="secondary"
-											size="sm"
-											aria-label={t`Remove ${label || "device"}`}
-											onClick={() =>
-												void removeWaitingDevice(w.entry.id).catch((e: Error) =>
-													note(`error: ${e.message}`),
-												)
-											}
-										>
-											<Trans>Remove</Trans>
-										</Button>
+										<div className="min-w-0">
+											<p>{t`${label} is waiting to sync with this device`}</p>
+											<p className="text-muted-foreground font-mono">
+												<KeyAndDate
+													publicKey={w.entry.publicKey}
+													addedAt={w.introduced ? undefined : w.entry.addedAt}
+												/>
+											</p>
+										</div>
+										<div className="flex shrink-0 gap-2">
+											{offerLetIn && (
+												<Button
+													variant="secondary"
+													size="sm"
+													aria-label={t`Let ${label || "device"} in`}
+													onClick={() => void letIn(w.entry)}
+												>
+													<Trans>Let in</Trans>
+												</Button>
+											)}
+											<Button
+												variant="secondary"
+												size="sm"
+												aria-label={t`Remove ${label || "device"}`}
+												onClick={() => void removeWaiting(w)}
+											>
+												<Trans>Remove</Trans>
+											</Button>
+										</div>
 									</div>
+									{offerLetIn && w.introduced && (
+										<p className="text-muted-foreground">
+											<Trans>Let it in if it's yours.</Trans>
+										</p>
+									)}
+									{letInFailed === w.entry.id && (
+										<p className="text-destructive">
+											<Trans>Couldn't let it in.</Trans>
+										</p>
+									)}
+									{removeRefused === w.entry.id && (
+										<p className="text-destructive">
+											<Trans>Couldn't remove it. It changed: look again.</Trans>
+										</p>
+									)}
 									{reason === "other_password" && (
 										<p className="text-muted-foreground">
 											<Trans>
@@ -611,8 +731,7 @@ export function SyncConnectSection() {
 									{reason === "no_record" && (
 										<p className="text-muted-foreground">
 											<Trans>
-												Added by an older version of Bramble. Update that device, then enter your
-												master password on it.
+												Open Bramble on that device and enter your master password there.
 											</Trans>
 										</p>
 									)}
@@ -660,26 +779,24 @@ export function SyncConnectSection() {
 													</Button>
 												)}
 												{d.publicKey === myPub && (
-													<span className="shrink-0 text-[10px] uppercase tracking-wide text-primary/80 border border-primary/40 rounded px-1 py-px">
+													<span className="shrink-0 text-2xs uppercase tracking-wide text-primary/80 border border-primary/40 rounded px-1 py-px">
 														<Trans>This device</Trans>
 													</span>
 												)}
 												{!d.sigKey && (
-													<span className="shrink-0 text-[10px] uppercase tracking-wide text-warning border border-amber-500/40 rounded px-1 py-px">
+													<span className="shrink-0 text-2xs uppercase tracking-wide text-warning border border-amber-500/40 rounded px-1 py-px">
 														<Trans>Unsigned</Trans>
 													</span>
 												)}
 												{unconfirmed(d) && (
-													<span className="shrink-0 text-[10px] uppercase tracking-wide text-warning border border-amber-500/40 rounded px-1 py-px">
+													<span className="shrink-0 text-2xs uppercase tracking-wide text-warning border border-amber-500/40 rounded px-1 py-px">
 														<Trans>Not confirmed</Trans>
 													</span>
 												)}
 											</div>
 										)}
 										<div className="text-xs text-muted-foreground font-mono">
-											<Trans>
-												{shortKey(d.publicKey)} · added {addedOn(d.addedAt)}
-											</Trans>
+											<KeyAndDate publicKey={d.publicKey} addedAt={d.addedAt} />
 										</div>
 										<MailboxCheckIn member={d.sigKey ? checkIns?.get(d.sigKey) : undefined} />
 									</div>

@@ -11,6 +11,7 @@ mod autostart;
 mod backup;
 mod biometric;
 mod crypto;
+mod display;
 mod files;
 mod i18n;
 mod index_store;
@@ -200,6 +201,7 @@ pub fn run() {
             }
             // Both windows start protected (tauri.conf.json); this lifts it if Settings said so.
             screen_capture::apply(app.handle());
+            display::watch(app.handle());
             lifetime::install_tray(app.handle())?;
             // Logged, not fatal: another app holding the keys must not stop Bramble starting.
             if let Err(e) =
@@ -375,6 +377,8 @@ pub fn run() {
             screen_capture::screen_capture_set,
             screen_capture::screen_capture_pause,
             screen_capture::screen_capture_paused_until,
+            display::display_settings,
+            display::display_share_text_size,
             spotlight::spotlight_open_main,
             spotlight::spotlight_open_entry,
             spotlight::spotlight_set_height,

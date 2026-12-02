@@ -14,6 +14,7 @@ import { SshAgentRequests } from "./components/SshAgentRequests";
 import { ToastProvider } from "./components/ui/toast";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { useBreachSweep } from "./hooks/useBreachSweep";
+import { DisplayProvider } from "./hooks/useDisplay";
 import { PopOutProvider } from "./hooks/usePopOut";
 import { concealSecrets } from "./hooks/useRevealState";
 import { ThemeProvider } from "./hooks/useTheme";
@@ -177,40 +178,42 @@ export default function App({
 	const [router] = useState(() => createAppRouter(initialPath));
 	return (
 		<ErrorBoundary>
-			<LocaleGate preferredLocale={preferredLocale}>
-				<ThemeProvider>
-					<ToastProvider>
-						{/* Mounted here, not in AppLayout: the background commits an "Unlock & save"
-						    DURING unlock, before the app chrome renders, so a listener scoped to the
-						    unlocked layout would miss the broadcast. */}
-						<CornerSavedToast />
-						<ScreenshotBlockedToast />
-						{/* The flag panel and the overrides it persists. Mounted for every host: the
-						    shortcut is obscure enough not to be found by accident, and what it flips is
-						    UI gating rather than anything standing between a user and their data. */}
-						<DevFlags />
-						<VaultRegistryProvider initialActiveId={initialVaultId}>
-							<VaultProvider>
-								<PrefsProvider>
-									<VaultTransferProvider>
-										<PopOutProvider router={router} initialDraft={initialDraft}>
-											{/* The desktop SSH agent's questions; nothing elsewhere. */}
-											<SshAgentRequestsProvider>
-												<InnerApp
-													router={router}
-													pendingLogin={pendingLogin}
-													pendingTotp={pendingTotp}
-												/>
-												<SshAgentRequests />
-											</SshAgentRequestsProvider>
-										</PopOutProvider>
-									</VaultTransferProvider>
-								</PrefsProvider>
-							</VaultProvider>
-						</VaultRegistryProvider>
-					</ToastProvider>
-				</ThemeProvider>
-			</LocaleGate>
+			<DisplayProvider>
+				<LocaleGate preferredLocale={preferredLocale}>
+					<ThemeProvider>
+						<ToastProvider>
+							{/* Mounted here, not in AppLayout: the background commits an "Unlock & save"
+							    DURING unlock, before the app chrome renders, so a listener scoped to the
+							    unlocked layout would miss the broadcast. */}
+							<CornerSavedToast />
+							<ScreenshotBlockedToast />
+							{/* The flag panel and the overrides it persists. Mounted for every host: the
+							    shortcut is obscure enough not to be found by accident, and what it flips is
+							    UI gating rather than anything standing between a user and their data. */}
+							<DevFlags />
+							<VaultRegistryProvider initialActiveId={initialVaultId}>
+								<VaultProvider>
+									<PrefsProvider>
+										<VaultTransferProvider>
+											<PopOutProvider router={router} initialDraft={initialDraft}>
+												{/* The desktop SSH agent's questions; nothing elsewhere. */}
+												<SshAgentRequestsProvider>
+													<InnerApp
+														router={router}
+														pendingLogin={pendingLogin}
+														pendingTotp={pendingTotp}
+													/>
+													<SshAgentRequests />
+												</SshAgentRequestsProvider>
+											</PopOutProvider>
+										</VaultTransferProvider>
+									</PrefsProvider>
+								</VaultProvider>
+							</VaultRegistryProvider>
+						</ToastProvider>
+					</ThemeProvider>
+				</LocaleGate>
+			</DisplayProvider>
 		</ErrorBoundary>
 	);
 }

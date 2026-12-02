@@ -36,8 +36,10 @@ export function AppLayout() {
 		<div className="h-screen flex flex-col bg-gradient-to-br from-background via-background to-primary/5">
 			<header className="shrink-0 backdrop-blur-xl bg-background/80 border-b border-border/50 z-40">
 				<div className="max-w-5xl mx-auto px-4 py-3">
-					<div className="flex items-center justify-between gap-3">
-						<div className="flex items-center gap-3 min-w-0">
+					{/* The vault's name keeps 9rem, which grows with the text: with less, the buttons
+					    take a row of their own. */}
+					<div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+						<div className="flex flex-1 items-center gap-3 min-w-[min(100%,9rem)]">
 							{onBack && <BackButton onClick={onBack} />}
 							<Button
 								variant="link"
@@ -65,7 +67,7 @@ export function AppLayout() {
 								</div>
 							)}
 						</div>
-						<div className="flex items-center gap-1.5 shrink-0">
+						<div className="ml-auto flex items-center gap-1.5 shrink-0">
 							{canPopOut && (
 								<Button
 									variant="ghost"

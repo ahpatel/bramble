@@ -250,6 +250,47 @@ Setup: environment `release-notes-draft` (no reviewer) holds `DEEPSEEK_API_KEY` 
 `BUTTONDOWN_API_KEY`; environment `release-notes` (required reviewer) holds the sending
 `BUTTONDOWN_API_KEY`, so it is out of reach until the approval.
 
+## Server images
+
+The self-hostable mailbox server and signalling relay are published as Docker images for amd64 and
+arm64 (`server-images.yml`): `ghcr.io/bramble-sh/mailbox` and `ghcr.io/bramble-sh/relay` on
+GitHub's registry, and the same images, one push with one digest, as `bramblepass/mailbox` and
+`bramblepass/relay` on Docker Hub, where most people search. There's no signing key: each image
+carries a build provenance attestation, so anyone can check where it came from, pulled from either
+registry, with
+`gh attestation verify oci://ghcr.io/bramble-sh/mailbox:<version> --repo bramble-sh/bramble`
+(the server READMEs give the full command, pinned to this workflow with `--signer-workflow`).
+
+GitHub's registry takes the job's own token. Docker Hub takes `DOCKERHUB_TOKEN`, a Read & Write
+access token of the `bramblepass` account that expires a year after it was made: rotate it by
+generating a new one on Docker Hub and running
+`gh secret set DOCKERHUB_TOKEN --env server-images --repo bramble-sh/bramble`. It lives in the
+`server-images` environment, so the push waits for its tap, and write access alone can't put an
+image in front of self-hosters.
+
+```sh
+gh workflow run server-images.yml -f image=mailbox -f version=0.1.0             # or image=relay
+gh workflow run server-images.yml -f image=mailbox -f version=0.1.0 -f dry_run=true
+```
+
+It waits for CI on the commit like every release, builds both architectures, and starts the amd64
+image to check it answers, before the approval and again after it, since the publish job rebuilds
+without a cache. A publish pushes `<version>` and `latest` and tags the commit
+`<version>-mailbox` or `<version>-relay`. Each server versions on its own, and the version must be
+above that server's last tag.
+
+## Hosted services
+
+The hosted mailbox and signalling relay are Cloudflare Workers, deployed only by
+`service-deploy.yml`: from `main`, after CI passes, behind the `service-deploy` environment's tap,
+with the commit as the version's tag and the bundle's provenance attested. `service-watch.yml`
+checks every hour that what Cloudflare serves is still the build of a commit on `main`, and that
+nothing else changed it ([hosted-service-transparency.md](hosted-service-transparency.md)).
+
+```sh
+gh workflow run service-deploy.yml -f service=mailbox     # or relay; -f dry_run=true builds and stops
+```
+
 ## What this never buys
 
 - **Store review.** Chrome Web Store, AMO and App Store review stay human and stay slow.

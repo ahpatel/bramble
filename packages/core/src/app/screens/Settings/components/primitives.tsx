@@ -26,20 +26,26 @@ interface RowProps {
 	children: React.ReactNode;
 }
 
-/** Label/subtitle row with a right-aligned control slot. */
+/**
+ * Label/subtitle row with a right-aligned control slot. When large text leaves the label too little
+ * room beside the control, the control moves under it and a select (the `w-44` wrapper) takes the
+ * full width; the decorative icon goes, to give the words its width.
+ */
 export function Row({ icon, title, subtitle, children }: RowProps) {
 	return (
-		<div className="flex items-center justify-between gap-3">
-			<div className="flex items-start gap-3 min-w-0">
-				<div className="flex items-center justify-center w-9 h-9 rounded-lg bg-primary/10 shrink-0">
-					{icon}
+		<div className="@container">
+			<div className="flex items-center justify-between gap-3 @max-[19rem]:flex-col @max-[19rem]:items-stretch">
+				<div className="flex items-start gap-3 min-w-0">
+					<div className="icon-sized flex items-center justify-center w-9 h-9 rounded-lg bg-primary/10 shrink-0 @max-[19rem]:hidden">
+						{icon}
+					</div>
+					<div className="min-w-0">
+						<p className="text-sm">{title}</p>
+						<p className="text-xs text-muted-foreground mt-0.5">{subtitle}</p>
+					</div>
 				</div>
-				<div className="min-w-0">
-					<p className="text-sm">{title}</p>
-					<p className="text-xs text-muted-foreground mt-0.5">{subtitle}</p>
-				</div>
+				<div className="shrink-0 @max-[19rem]:[&>.w-44]:w-full">{children}</div>
 			</div>
-			<div className="shrink-0">{children}</div>
 		</div>
 	);
 }
@@ -54,7 +60,7 @@ interface RowGroupProps {
 export function RowGroup({ label, children }: RowGroupProps) {
 	return (
 		<div className="space-y-4">
-			<h4 className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</h4>
+			<h4 className="text-2xs uppercase tracking-wide text-muted-foreground">{label}</h4>
 			{children}
 		</div>
 	);

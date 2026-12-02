@@ -39,7 +39,7 @@ export function NumberedChars({ value }: { value: string }) {
 					// biome-ignore lint/suspicious/noArrayIndexKey: the position is the identity
 					key={i}
 					data-pos={i + 1}
-					className="mr-0.5 mb-1.5 inline-block min-w-3.5 text-center align-top whitespace-pre after:block after:font-sans after:text-[10px] after:leading-none after:text-muted-foreground after:tabular-nums after:content-[attr(data-pos)_/_'']"
+					className="mr-0.5 mb-1.5 inline-block min-w-3.5 text-center align-top whitespace-pre after:block after:font-sans after:text-2xs after:leading-none after:text-muted-foreground after:tabular-nums after:content-[attr(data-pos)_/_'']"
 				>
 					{char}
 				</span>
@@ -73,22 +73,26 @@ function DetailFieldItem({
 	const { t } = useLingui();
 	const matched = copyName ? copied === copyName : false;
 	return (
-		<div className="flex items-center gap-2 px-3 py-2.5">
-			<div className="flex-1 min-w-0">{children}</div>
-			{extraAction}
-			<Button
-				variant="ghost"
-				size="none"
-				onClick={onCopy}
-				className="p-1.5 rounded-md"
-				aria-label={t`Copy ${label.toLowerCase()}`}
-			>
-				{matched ? (
-					<Check className="w-3.5 h-3.5 text-primary" />
-				) : (
-					<Copy className="w-3.5 h-3.5" />
-				)}
-			</Button>
+		// The value keeps 12rem, which grows with the text: with less beside them, the buttons go
+		// under it rather than leave it a few letters a line.
+		<div className="flex flex-wrap items-center gap-2 px-3 py-2.5">
+			<div className="flex-1 min-w-[min(100%,12rem)]">{children}</div>
+			<div className="ml-auto flex items-center gap-2">
+				{extraAction}
+				<Button
+					variant="ghost"
+					size="none"
+					onClick={onCopy}
+					className="p-1.5 rounded-md"
+					aria-label={t`Copy ${label.toLowerCase()}`}
+				>
+					{matched ? (
+						<Check className="w-3.5 h-3.5 text-primary" />
+					) : (
+						<Copy className="w-3.5 h-3.5" />
+					)}
+				</Button>
+			</div>
 		</div>
 	);
 }

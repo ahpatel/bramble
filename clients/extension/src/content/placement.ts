@@ -31,10 +31,17 @@ export function flipsAbove(height: number, spaceBelow: number, spaceAbove: numbe
  * At 200% zoom a 320px screen is a 160px CSS viewport; the 280px compact floor would otherwise
  * run off both sides.
  */
-export function pickerWidth(fieldWidth: number, compact: boolean, viewportWidth: number): number {
-	const floor = compact ? 280 : 300;
-	const cap = compact ? 400 : 440;
-	return Math.min(Math.max(fieldWidth, floor), cap, Math.max(0, viewportWidth - 8));
+export function pickerWidth(
+	fieldWidth: number,
+	compact: boolean,
+	viewportWidth: number,
+	scale = 1,
+): number {
+	const floor = (compact ? 280 : 300) * scale;
+	const cap = (compact ? 400 : 440) * scale;
+	const width = Math.min(Math.max(fieldWidth, floor), cap);
+	// Leave a little more room at larger text sizes, but never run off a narrow window.
+	return Math.min(width, Math.max(0, viewportWidth - (scale > 1 ? 16 : 8)));
 }
 
 /** The relayed picker uses the ordinary two-line width (floor 300, cap 440), viewport-clamped. */

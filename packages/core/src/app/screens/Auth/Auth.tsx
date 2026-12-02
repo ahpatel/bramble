@@ -356,7 +356,8 @@ export function Auth() {
 			{vaultLabel && (
 				<div
 					data-testid="active-vault-label"
-					className="absolute top-3 left-4 z-10 flex h-8 max-w-[60%] items-center text-sm text-foreground/70"
+					// In the flow at a large text size, where it would otherwise sit on the logo.
+					className="absolute top-3 left-4 z-10 flex h-8 max-w-[60%] items-center text-sm text-foreground/70 text-large:relative text-large:h-auto"
 				>
 					<span className="truncate">{vaultLabel}</span>
 				</div>

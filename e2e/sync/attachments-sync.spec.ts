@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Page } from "@playwright/test";
-import { launchExtensionContext } from "../extension/fixtures";
+import { launchExtensionContext, olderExtension } from "../extension/fixtures";
 import { optionsUrl, popupUrl, unlock } from "../extension/helpers";
 import {
 	addLogin,
@@ -34,8 +34,16 @@ const FILE = {
 
 /** The inviter: a vault holding an entry with the file on it, then an invite to it. */
 async function inviteWithAFile(ext: Peer & { extensionId: string }): Promise<string> {
-	// --- inviter: a vault with an entry and a file on it ---
 	await createVault(ext.page);
+	await addTheFile(ext);
+	await ext.page.goto(popupUrl(ext.extensionId));
+	await gotoSync(ext.page);
+	await useLocalRelay(ext.page);
+	return invite(ext.page);
+}
+
+/** An entry with the file on it, in an unlocked vault. */
+async function addTheFile(ext: Peer & { extensionId: string }): Promise<void> {
 	const popup = await ext.context.newPage();
 	await popup.goto(`${popupUrl(ext.extensionId)}?detached=1`);
 	await expect(popup.getByRole("button", { name: "Lock vault", exact: true })).toBeVisible();
@@ -57,11 +65,6 @@ async function inviteWithAFile(ext: Peer & { extensionId: string }): Promise<str
 	writeFileSync(source, FILE.body);
 	await popup.locator('input[type="file"]').setInputFiles(source);
 	await expect(popup.getByText(FILE.name)).toBeVisible({ timeout: 60_000 });
-
-	await ext.page.goto(popupUrl(ext.extensionId));
-	await gotoSync(ext.page);
-	await useLocalRelay(ext.page);
-	return invite(ext.page);
 }
 
 /** Join with the code and approve on the inviter, as a user does with both screens in front. */
@@ -135,28 +138,41 @@ test("a device without WebRTC gets the entry and not the file, which waits", asy
 	expect(relayed).toBeLessThan(FILE.body.length / 4);
 });
 
-// The upgrade path: a browser that paired on a build predating attachments, then updated. The old
-// build can't read file records, so it drops them on every write; after the update, the next sync
-// with a peer that kept them has to bring them back. BRAMBLE_OLD_EXTENSION is that build's
-// dist-chromium, e.g. a worktree at 1.32.0-chromium after `pnpm wasm:build && pnpm build`.
+// The upgrade path: a browser that paired on a build predating attachments (before 1.34.0), then
+// updated. The old build can't read file records, so it drops them on every write; after the update,
+// the next sync with a peer that kept them has to bring them back. It pairs as it did then, as the
+// inviter: this build turns away a joiner from before admission.
 test("a browser that paired before attachments gets the file once it updates", async ({ ext }) => {
-	const oldBuild = process.env.BRAMBLE_OLD_EXTENSION;
-	test.skip(!oldBuild, "needs BRAMBLE_OLD_EXTENSION, a build that predates attachments");
-	const code = await inviteWithAFile(ext);
+	const old = olderExtension({ before: "1.34.0" });
+	test.skip(!old.path, old.why);
+	test.setTimeout(360_000);
 
-	// --- the old build joins and syncs, keeping the entry and dropping the file record ---
+	// --- the old build makes the vault, this one joins it and attaches the file there ---
 	const profileDir = mkdtempSync(path.join(tmpdir(), "bramble-e2e-upgrade-"));
 	try {
-		const before = await launchExtensionContext(profileDir, oldBuild);
+		const before = await launchExtensionContext(profileDir, old.path ?? undefined);
 		const setup = await before.context.newPage();
 		await setup.goto(optionsUrl(before.extensionId));
-		await setup.getByRole("button", { name: /Join a device/i }).click();
-		await join(ext.page, setup, code);
-		const old = await before.context.newPage();
-		await old.goto(`${popupUrl(before.extensionId)}?detached=1`);
-		await expect(old.getByText("Passport")).toBeVisible({ timeout: 90_000 });
+		await setup.locator("#root").waitFor();
+		await createVault(setup);
+		const inviter = await before.context.newPage();
+		await inviter.goto(popupUrl(before.extensionId));
+		await gotoSync(inviter);
+		await useLocalRelay(inviter);
+		const code = await invite(inviter);
+		await ext.page.getByRole("button", { name: /Join a device/i }).click();
+		await join(inviter, ext.page, code);
+		await expect(ext.page.getByRole("heading", { name: "Vault unlocked" })).toBeVisible({
+			timeout: 90_000,
+		});
+		await addTheFile(ext);
+
+		// --- it reaches the old build, which keeps the entry and drops the file record ---
+		const oldList = await before.context.newPage();
+		await oldList.goto(`${popupUrl(before.extensionId)}?detached=1`);
+		await expect(oldList.getByText("Passport")).toBeVisible({ timeout: 90_000 });
 		// A few gossip rounds, so the old build has rewritten its copy without the file.
-		await old.waitForTimeout(15_000);
+		await oldList.waitForTimeout(15_000);
 		await before.context.close();
 
 		// --- updated in place: the same profile on this build ---

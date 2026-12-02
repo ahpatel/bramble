@@ -278,6 +278,13 @@ describe("the RPC billing uses", () => {
 		expectTypeOf<Pick<Accounts, keyof AccountsRpc>>().toEqualTypeOf<AccountsRpc>();
 	});
 
+	it("offers billing nothing else: every member of the prototype is callable over RPC", () => {
+		const members = Object.getOwnPropertyNames(Accounts.prototype).filter(
+			(n) => n !== "constructor",
+		);
+		expect(members.sort()).toEqual(["credit", "freeze", "open", "remove", "resolve"]);
+	});
+
 	it("opens, resolves, credits, freezes and removes", async () => {
 		const rpc = new Accounts(createExecutionContext(), env);
 		const { number, accountId } = await rpc.open();

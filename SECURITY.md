@@ -35,6 +35,11 @@ Bramble ships often, so each release says what it changed and what it passed:
 Anyone can recompute the list from a clone:
 `node scripts/release-evidence.ts security <previous tag> <tag> <target>`.
 
+The hosted mailbox and signalling relay deploy only through CI, from `main`. Every hour a public
+check rebuilds the commit each runs, compares the build with what Cloudflare serves, and reports
+anything else on the account that could see their requests, or any change made another way
+([docs/hosted-service-transparency.md](docs/hosted-service-transparency.md)).
+
 ## Reporting a Vulnerability
 
 **Please do not open a public issue, pull request, or discussion for a security

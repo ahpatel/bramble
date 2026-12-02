@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
 	configureAliasProvider,
@@ -72,6 +72,54 @@ const LOGIN_STEP = doc(
 	"Sign in",
 );
 
+// Etsy's signup: a first name between the email and the password, so the box nearest the
+// password is not the account.
+const SIGNUP_WITH_NAME = doc(
+	`<form>
+		<label for="email">Email address</label>
+		<input id="email" name="email" type="email" />
+		<label for="first">First name</label>
+		<input id="first" name="first_name" type="text" />
+		<label for="pass">Password</label>
+		<input id="pass" name="password" type="password" autocomplete="new-password" />
+		<button type="submit">Register</button>
+	</form>`,
+	"Create your account",
+);
+
+// A sign-up that opens with the email alone, saying so only in its heading and title.
+const EMAIL_FIRST = doc(
+	`<h1>Create your account</h1>
+	<form>
+		<label for="email">Email address</label>
+		<input id="email" name="email" type="email" />
+		<button type="submit">Continue</button>
+	</form>`,
+	"Create your account",
+);
+
+// The username box is the login here, so the email box is no login field at all.
+const SIGNUP_WITH_USERNAME = doc(
+	`<form>
+		<label for="email">Email address</label>
+		<input id="email" name="email" type="email" />
+		<label for="handle">Username</label>
+		<input id="handle" name="username" type="text" autocomplete="username" />
+		<label for="pass">Password</label>
+		<input id="pass" name="password" type="password" autocomplete="new-password" />
+		<button type="submit">Create account</button>
+	</form>`,
+	"Sign up",
+);
+
+const PAGES: [prefix: string, body: string][] = [
+	["/register", SIGNUP_STEP],
+	["/signin", LOGIN_STEP],
+	["/join", SIGNUP_WITH_NAME],
+	["/welcome", EMAIL_FIRST],
+	["/handle", SIGNUP_WITH_USERNAME],
+];
+
 /** Serve example.com by path, under COEP; subresources are empty 200s. */
 async function serve(page: Page): Promise<void> {
 	await page.context().route(/example\.com/, (route) => {
@@ -79,11 +127,7 @@ async function serve(page: Page): Promise<void> {
 			return route.fulfill({ status: 200, body: "" });
 		}
 		const path = new URL(route.request().url()).pathname;
-		const body = path.startsWith("/register")
-			? SIGNUP_STEP
-			: path.startsWith("/signin")
-				? LOGIN_STEP
-				: SIGNUP;
+		const body = PAGES.find(([prefix]) => path.startsWith(prefix))?.[1] ?? SIGNUP;
 		return route.fulfill({ body, headers: COEP });
 	});
 }
@@ -149,6 +193,60 @@ test("offers the unlock row on a signup form's email field once a provider is co
 	// classified the page, so the email box below is a decision rather than a dead script.
 	await expectPickerOn(page, "#pass");
 	await expectPickerOn(page, "#email");
+});
+
+/** A fresh, unlocked vault with an alias provider, and a tab serving the pages above. */
+async function unlockedWithProvider(context: BrowserContext, extensionId: string): Promise<Page> {
+	const popup = await context.newPage();
+	await createVault(popup, extensionId);
+	await openPopup(popup, extensionId);
+	await configureAliasProvider(popup);
+	const page = await context.newPage();
+	await serve(page);
+	return page;
+}
+
+// Unlocked, with no login saved here, the alias row is the only thing these email boxes can show.
+test("offers the alias row on the email field when a first-name box sits before the password", async ({
+	context,
+	extensionId,
+}) => {
+	const page = await unlockedWithProvider(context, extensionId);
+	await page.goto("https://example.com/join");
+	await expectPickerOn(page, "#email");
+});
+
+test("offers the alias row on an email box beside a username box, until the user types", async ({
+	context,
+	extensionId,
+}) => {
+	const page = await unlockedWithProvider(context, extensionId);
+	await page.goto("https://example.com/handle");
+	await expectPickerOn(page, "#email");
+	await page.keyboard.type("me@example.com");
+	await expect(page.locator(HOST)).not.toBeAttached();
+});
+
+test("offers the alias row on a sign-up that opens with the email alone", async ({
+	context,
+	extensionId,
+}) => {
+	const page = await unlockedWithProvider(context, extensionId);
+	await page.goto("https://example.com/welcome");
+	await expectPickerOn(page, "#email");
+});
+
+// The same box on a two-step login. The sign-up page first proves the script is live and the
+// provider known, so the login page's silence is a decision.
+test("offers nothing on a two-step login's email screen, even with a provider", async ({
+	context,
+	extensionId,
+}) => {
+	const page = await unlockedWithProvider(context, extensionId);
+	await page.goto("https://example.com/welcome");
+	await expectPickerOn(page, "#email");
+	await page.goto("https://example.com/signin");
+	await expectNoPickerOn(page, "#email");
 });
 
 test("offers nothing on a signup form's email field when a login is saved for the site", async ({

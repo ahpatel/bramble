@@ -34,15 +34,23 @@ import {
 	keepRecords,
 	normalizePassword,
 	trustedKeys,
-	unionRecords,
 } from "../sync/admission";
-import { admissionStore } from "../sync/admission-store";
-import { mergeRemoteRoster } from "../sync/roster";
+import {
+	admissionStore,
+	admitWaiting,
+	sameDevice as sameWaitingDevice,
+} from "../sync/admission-store";
+import { RosterIdSchema } from "../sync/roster-limits";
 import { type InviteAdmission, joinerRoster } from "../sync/transport/enroll-judge";
 import { base64ToBytes, bytesToBase64 } from "../util/bytes";
 import { defaultDeviceLabel } from "../util/device-label";
+import { withTimeout } from "../util/with-timeout";
 import { findPasswordSlot, findRecoverySlots, type VaultBlob } from "../vault-format";
 import type { JoinUnlock, UseVault } from "./useVault";
+
+/** How long the host may take to hear the roster changed: the change stands either way, and the host
+ * looks again when sync next starts. */
+const TELL_HOST_MS = 10_000;
 
 /** Sign this device's own roster entry when the host is signing-capable (Item A); otherwise return
  * it unsigned (verify-if-present tolerates that during the phase-1 rollout). A legacy per-device
@@ -116,13 +124,14 @@ export interface SyncEnrollmentDeps {
 	/** Finish a security-key unlock with an in-hand PRF secret (no extra tap). */
 	/** Decrypt the on-disk entries payload (the inviter ships it in the bundle). */
 	readEntriesPayload: () => Promise<EntriesPayload>;
-	/** Run a write to the stored group after any other in flight (useVault's lock). */
+	/** Run a write to the stored group after any other in flight (useVault's lock). Nothing native is
+	 * awaited inside it: the sync host waits on it. */
 	oneGroupWriteAtATime: <T>(run: () => Promise<T>) => Promise<T>;
 }
 
 type SyncEnrollment = Pick<
 	UseVault,
-	"inviteDevice" | "joinGroup" | "removeDevice" | "removeWaitingDevice"
+	"inviteDevice" | "joinGroup" | "removeDevice" | "removeWaitingDevice" | "letInWaitingDevice"
 > & {
 	/** Phase-1 migration backfill; internal, not part of the public vault API. */
 	ensureOwnEntrySigned: () => Promise<void>;
@@ -166,27 +175,42 @@ export function useSyncEnrollment(deps: SyncEnrollmentDeps): SyncEnrollment {
 	const { shell } = usePlatform();
 	// Unsubscribe for the inviter's enrolled-device listener (adds the joiner to the roster).
 	const enrollUnsubRef = useRef<(() => void) | null>(null);
+	/** Tell the host the roster changed, once the group lock is let go: on the desktop it is an IPC per
+	 * browser link. The change stands either way, and the host looks again when sync next starts. */
+	const tellHost = useCallback(
+		() =>
+			withTimeout(
+				Promise.resolve(shell.syncRosterChanged?.()),
+				TELL_HOST_MS,
+				"roster changed",
+			).catch(() => {}),
+		[shell],
+	);
 
 	// The group key is stable (the room + the group identity); generated once with a
 	// roster seeded by this device, then reused. This vault's VEK is the group VEK.
-	const ensureGroup = useCallback(async (): Promise<string> => {
-		const existing = await storage.getMeta<{ groupKey: string }>(syncKey("sync.group"));
-		if (existing?.groupKey) return existing.groupKey;
-		const inviterPub = await shell.syncDevicePublicKey();
-		const clock = await ensureClock();
-		const hlc = clock.send();
-		const groupKey = randomKeyB64();
-		const entry = await signOwnEntry(shell, {
-			id: hlc.node,
-			publicKey: inviterPub,
-			label: (await shell.deviceLabel?.()) ?? defaultDeviceLabel(),
-			addedAt: Date.now(),
-			hlc,
-		});
-		const roster = addDevice(emptyRoster(), entry);
-		await storage.setMeta(syncKey("sync.group"), { groupKey, roster });
-		return groupKey;
-	}, [storage, syncKey, shell, ensureClock]);
+	const ensureGroup = useCallback(
+		(): Promise<string> =>
+			oneGroupWriteAtATime(async () => {
+				const existing = await storage.getMeta<{ groupKey: string }>(syncKey("sync.group"));
+				if (existing?.groupKey) return existing.groupKey;
+				const inviterPub = await shell.syncDevicePublicKey();
+				const clock = await ensureClock();
+				const hlc = clock.send();
+				const groupKey = randomKeyB64();
+				const entry = await signOwnEntry(shell, {
+					id: hlc.node,
+					publicKey: inviterPub,
+					label: (await shell.deviceLabel?.()) ?? defaultDeviceLabel(),
+					addedAt: Date.now(),
+					hlc,
+				});
+				const roster = addDevice(emptyRoster(), entry);
+				await storage.setMeta(syncKey("sync.group"), { groupKey, roster });
+				return groupKey;
+			}),
+		[storage, syncKey, shell, ensureClock, oneGroupWriteAtATime],
+	);
 
 	/**
 	 * Backfill this device's roster signature (Item A phase-1 migration). A device enrolled before
@@ -222,65 +246,71 @@ export function useSyncEnrollment(deps: SyncEnrollmentDeps): SyncEnrollment {
 			// entry would win and the backfill would retry-and-lose on every unlock, invisibly.
 			const clock = await ensureClock();
 			clock.witness(own.hlc);
+			// Signed outside the group lock: the host's signer is slow, and the sync host waits on it.
 			const signed = await signOwnEntry(shell, { ...own, hlc: clock.send() });
 			if (!signed.sigKey) return; // host declined to sign; leave the entry as it was
-			const fresh = await readGroup();
-			const current = fresh?.roster.devices.find((d) => d.publicKey === pub);
-			if (!fresh || !current) return;
-			if (canonicalRosterEntry(current) === canonicalRosterEntry(own)) {
+			const settled = await oneGroupWriteAtATime(async () => {
+				const fresh = await readGroup();
+				const current = fresh?.roster.devices.find((d) => d.publicKey === pub);
+				if (!fresh || !current) return true;
+				if (canonicalRosterEntry(current) !== canonicalRosterEntry(own)) return false;
 				await storage.setMeta(syncKey("sync.group"), {
 					groupKey: fresh.groupKey,
 					roster: addDevice(fresh.roster, signed),
 				});
-				return;
-			}
+				return true;
+			});
+			if (settled) return;
 		}
-	}, [shell, storage, syncKey, ensureClock]);
+	}, [shell, storage, syncKey, ensureClock, oneGroupWriteAtATime]);
 
-	/** Let in each waiting device a record under a key this device trusts names, now that it has one. */
+	/** Let in each waiting device a record under a key this device trusts names, now that it has one:
+	 * those a member's roster brought, and the one the user chose, only while it is still the device
+	 * they saw, id and keys alike. The ids let in. Under the group lock: the caller tells the host. */
 	const letInWaiting = useCallback(
-		async (state: AdmissionState): Promise<void> => {
+		async (state: AdmissionState, seen?: RosterEntry): Promise<string[]> => {
 			const store = admissionStore(storage, syncKey);
 			const waiting = await store.waiting();
-			if (waiting.length === 0) return;
+			if (waiting.length === 0) return [];
+			const chosen = new Set<string>();
+			if (seen) {
+				const now = waiting.find((w) => w.entry.id === seen.id);
+				if (!now || !sameWaitingDevice(now.entry, seen)) return [];
+				chosen.add(seen.id);
+			}
 			const group = await storage.getMeta<{ groupKey: string; roster: RosterPayload }>(
 				syncKey("sync.group"),
 			);
-			if (!group?.groupKey) return;
-			const all = unionRecords(
-				group.roster.records ?? [],
-				waiting.flatMap((w) => w.records),
-			);
-			const trusted = trustedKeys(state.key, all);
-			const letIn = waiting.filter(
-				(w) => admits(w.entry, w.records, trusted) && mayEnroll(group.roster, w.entry),
-			);
-			if (letIn.length === 0) return;
-			// The guarded merge: a waiting entry came from another device, so a future stamp is dropped.
-			const merged = mergeRemoteRoster(group.roster, {
-				devices: letIn.map((w) => w.entry),
-				revoked: [],
-				records: letIn.flatMap((w) => w.records),
-			});
-			const kept = keepRecords(
-				group.roster.records ?? [],
-				letIn.flatMap((w) => w.records),
-				merged.devices,
-				state,
-			);
-			const { records: _all, ...roster } = merged;
+			if (!group?.groupKey) return [];
+			const out = admitWaiting(group.roster, waiting, state, chosen);
+			if (out.letIn.length === 0) return [];
 			await storage.setMeta(syncKey("sync.group"), {
 				groupKey: group.groupKey,
-				roster: kept.length > 0 ? { ...roster, records: kept } : roster,
+				roster: out.roster,
 			});
-			await store.setWaiting(waiting.filter((w) => !letIn.includes(w)));
-			await shell.syncRosterChanged?.().catch(() => {});
+			await store.setWaiting(out.waiting);
+			return out.letIn.map((w) => w.entry.id);
 		},
-		[shell, storage, syncKey],
+		[storage, syncKey],
 	);
 
-	/** Add `records` to the stored roster, keeping only what `state` trusts, and tell the host. The
-	 * records the roster keeps, or null outside a group. */
+	/** Let in the waiting device the user saw, as they asked: only once this device has a key and a
+	 * record under it names that device, and only while that id still waits with those keys. Whether
+	 * it came in. */
+	const letInWaitingDevice = useCallback(
+		async (seen: RosterEntry): Promise<boolean> => {
+			const letIn = await oneGroupWriteAtATime(async (): Promise<string[]> => {
+				const state = await admissionStore(storage, syncKey).state();
+				return state ? letInWaiting(state, seen) : [];
+			});
+			if (letIn.length > 0) await tellHost();
+			return letIn.includes(seen.id);
+		},
+		[storage, syncKey, letInWaiting, oneGroupWriteAtATime, tellHost],
+	);
+
+	/** Add `records` to the stored roster, keeping only what `state` trusts. The records the roster
+	 * keeps, or null outside a group. Under the group lock: the caller tells the host. */
 	const publishRecords = useCallback(
 		async (
 			records: AdmissionRecord[],
@@ -290,24 +320,25 @@ export function useSyncEnrollment(deps: SyncEnrollmentDeps): SyncEnrollment {
 				syncKey("sync.group"),
 			);
 			if (!fresh) return null;
-			const kept = keepRecords(fresh.roster.records ?? [], records, fresh.roster.devices, state);
+			const kept = keepRecords(fresh.roster.records ?? [], records, fresh.roster, state);
 			const { records: _old, ...roster } = fresh.roster;
 			await storage.setMeta(syncKey("sync.group"), {
 				groupKey: fresh.groupKey,
 				roster: kept.length > 0 ? { ...roster, records: kept } : roster,
 			});
-			await shell.syncRosterChanged?.().catch(() => {});
 			return kept;
 		},
-		[shell, storage, syncKey],
+		[storage, syncKey],
 	);
 
 	/**
 	 * Derive this device's group admission key from a typed master password, store it, publish an
-	 * `admit` record for this device, and keep only the records it now trusts. Does nothing outside
-	 * a group, and nothing more once the stored key matches the current password slot and a kept
-	 * record already names this device. See docs/p2p-sync-revocation-hardening.md, "Group admission
-	 * key".
+	 * `admit` record for this device, and keep only the records it now trusts, in the roster and on
+	 * devices that introduced themselves. Does nothing outside a group, and nothing more once the
+	 * stored key matches the current password slot and a kept record already names this device. The
+	 * key is derived and the record signed outside the group lock, which the sync host waits on: only
+	 * what they are stored with takes it. See docs/p2p-sync-revocation-hardening.md, "Group
+	 * admission key".
 	 */
 	const ensureGroupAdmission = useCallback(
 		async (password: string): Promise<GroupAdmission> => {
@@ -317,50 +348,105 @@ export function useSyncEnrollment(deps: SyncEnrollmentDeps): SyncEnrollment {
 			// The record names this device's signing key: sign the entry first if it never was, or the
 			// record would name the unsigned entry and the others would show it not confirmed.
 			await ensureOwnEntrySigned();
+			const store = admissionStore(storage, syncKey);
 			const readGroup = () =>
 				storage.getMeta<{ groupKey: string; roster: RosterPayload }>(syncKey("sync.group"));
-			const group = await readGroup();
-			if (!group?.groupKey) return "unsupported";
-			const slot = findPasswordSlot((await readDecodedBlob()).blob);
-			if (!slot) return "unsupported";
-			const slotId = bytesToBase64(slot.slotId);
+			if (!(await readGroup())?.groupKey) return "unsupported";
+			// Read once, before the group lock: on the desktop it is a credential-store read. After the
+			// group check, since asking makes a sync identity on a device that has none.
 			const ownPub = await shell.syncDevicePublicKey();
-			const own = activeDevices(group.roster).find((d) => d.publicKey === ownPub);
-			if (!own) return "unsupported";
-			const store = admissionStore(storage, syncKey);
-			let held = await store.state();
-			if (held?.pending) {
-				// A password change saved its slot but couldn't send these: send them now. Under another
-				// slot its save failed, and they are dropped.
-				const { pending, ...settled } = held;
-				if (held.slotId === slotId) await publishRecords(pending, settled);
-				await store.setState(settled);
-				held = settled;
-			}
-			const records = (await readGroup())?.roster.records ?? [];
-			if (held?.slotId === slotId && admits(own, records, trustedKeys(held.key, records))) {
-				await letInWaiting(held);
-				return isBehind(held.key, records, held.previous) ? "behind" : "ready";
-			}
-			const pw = normalizePassword(password);
-			const salt = await groupAdmissionSalt(group.groupKey);
-			const key = await derive(pw, salt);
-			const state: AdmissionState = { slotId, key, previous: earlierKeys(held, key) };
-			// Stored before the record goes out, so a run cut short repeats cleanly.
-			await store.setState(state);
-			const devices = [admittedDevice(own)];
-			const mine: AdmissionRecord = {
-				kind: "admit",
-				key,
-				devices,
-				sig: await sign(pw, salt, canonicalAdmit(devices)),
+			/** The group, slot and entry the key belongs to, or null when there's none to have. */
+			const where = async () => {
+				const group = await readGroup();
+				if (!group?.groupKey) return null;
+				const slot = findPasswordSlot((await readDecodedBlob()).blob);
+				if (!slot) return null;
+				const own = activeDevices(group.roster).find((d) => d.publicKey === ownPub);
+				return own ? { group, slotId: bytesToBase64(slot.slotId), own } : null;
 			};
-			const kept = await publishRecords([mine], state);
-			if (kept === null) return "unsupported";
-			await letInWaiting(state);
-			return isBehind(key, kept, state.previous) ? "behind" : "ready";
+			/** Whether `held` is this slot's key, and a record under it already names this device. */
+			const settled = (
+				held: AdmissionState | null,
+				at: { group: { roster: RosterPayload }; slotId: string; own: RosterEntry },
+			) => {
+				const records = at.group.roster.records ?? [];
+				return (
+					held?.slotId === at.slotId && admits(at.own, records, trustedKeys(held.key, records))
+				);
+			};
+			for (let attempt = 0; attempt < 2; attempt++) {
+				const before = await where();
+				if (!before) return "unsupported";
+				let derived: { key: string; record: AdmissionRecord } | null = null;
+				if (!settled(await store.state(), before)) {
+					const pw = normalizePassword(password);
+					const salt = await groupAdmissionSalt(before.group.groupKey);
+					const key = await derive(pw, salt);
+					const devices = [admittedDevice(before.own)];
+					const sig = await sign(pw, salt, canonicalAdmit(devices));
+					derived = { key, record: { kind: "admit", key, devices, sig } };
+				}
+				// Whether the roster changed, to tell the host once the lock is let go.
+				let changed = false;
+				const done = await oneGroupWriteAtATime(async (): Promise<GroupAdmission | null> => {
+					let at = await where();
+					if (!at) return "unsupported";
+					let held = await store.state();
+					if (held?.pending) {
+						// A password change saved its slot but couldn't send these: send them now. Under
+						// another slot its save failed, and they are dropped.
+						const { pending, ...rest } = held;
+						if (held.slotId === at.slotId && (await publishRecords(pending, rest)) !== null)
+							changed = true;
+						await store.setState(rest);
+						held = rest;
+						at = await where();
+						if (!at) return "unsupported";
+					}
+					if (held && settled(held, at)) {
+						await store.forgetUntrusted();
+						if ((await letInWaiting(held)).length > 0) changed = true;
+						const records = at.group.roster.records ?? [];
+						return isBehind(held.key, records, held.previous) ? "behind" : "ready";
+					}
+					// What was derived fits only the group, slot and entry it was derived for.
+					if (
+						!derived ||
+						at.group.groupKey !== before.group.groupKey ||
+						at.slotId !== before.slotId ||
+						!sameWaitingDevice(at.own, before.own)
+					)
+						return null;
+					const state: AdmissionState = {
+						slotId: at.slotId,
+						key: derived.key,
+						previous: earlierKeys(held, derived.key),
+					};
+					// Stored before the record goes out, so a run cut short repeats cleanly.
+					await store.setState(state);
+					const kept = await publishRecords([derived.record], state);
+					if (kept === null) return "unsupported";
+					changed = true;
+					await store.forgetUntrusted();
+					await letInWaiting(state);
+					return isBehind(derived.key, kept, state.previous) ? "behind" : "ready";
+				});
+				if (changed) await tellHost();
+				if (done !== null) return done;
+			}
+			throw new Error("The sync group changed while this device checked it. Try again.");
 		},
-		[shell, storage, syncKey, readDecodedBlob, letInWaiting, publishRecords, ensureOwnEntrySigned],
+		[
+			shell,
+			storage,
+			syncKey,
+			readDecodedBlob,
+			letInWaiting,
+			publishRecords,
+			ensureOwnEntrySigned,
+			oneGroupWriteAtATime,
+			tellHost,
+		],
 	);
 
 	/**
@@ -409,27 +495,34 @@ export function useSyncEnrollment(deps: SyncEnrollmentDeps): SyncEnrollment {
 			}
 			const sig = await sign(nextPw, salt, canonicalAdmit(devices));
 			published.push({ kind: "admit", key, devices, sig });
-			const store = admissionStore(storage, syncKey);
-			const before = await store.state();
-			const settled: AdmissionState = {
-				slotId: nextSlotId,
-				key,
-				previous: earlierKeys(before, key),
-			};
-			// The records wait in the state until the slot is saved: if sending them fails then, the
-			// next unlock sends them.
-			await store.setState({ ...settled, pending: published });
-			const publish = async () => {
-				await publishRecords(published, settled);
-				await store.setState(settled);
-			};
-			const revert = async () => {
-				if (before) await store.setState(before);
-				else await storage.removeMeta(syncKey(ADMISSION_STATE_KEY));
-			};
-			return { othersOnOldPassword: current === null, publish, revert };
+			// Derived and signed outside the group lock, which the sync host waits on; stored under it.
+			return oneGroupWriteAtATime(async () => {
+				const store = admissionStore(storage, syncKey);
+				const before = await store.state();
+				const settled: AdmissionState = {
+					slotId: nextSlotId,
+					key,
+					previous: earlierKeys(before, key),
+				};
+				// The records wait in the state until the slot is saved: if sending them fails then, the
+				// next unlock sends them.
+				await store.setState({ ...settled, pending: published });
+				const publish = async () => {
+					await oneGroupWriteAtATime(async () => {
+						await publishRecords(published, settled);
+						await store.setState(settled);
+					});
+					await tellHost();
+				};
+				const revert = () =>
+					oneGroupWriteAtATime(async () => {
+						if (before) await store.setState(before);
+						else await storage.removeMeta(syncKey(ADMISSION_STATE_KEY));
+					});
+				return { othersOnOldPassword: current === null, publish, revert };
+			});
 		},
-		[shell, storage, syncKey, publishRecords],
+		[shell, storage, syncKey, publishRecords, oneGroupWriteAtATime, tellHost],
 	);
 
 	// Generate a fresh one-time pairing code and start listening for a device to join.
@@ -478,7 +571,7 @@ export function useSyncEnrollment(deps: SyncEnrollmentDeps): SyncEnrollment {
 			}));
 			// The group's admission key, from the typed password: the host judges the joiner with it, and
 			// this device's own record is in the roster read below. A device on an old password stops.
-			const standing = await oneGroupWriteAtATime(() => ensureGroupAdmission(password));
+			const standing = await ensureGroupAdmission(password);
 			if (standing === "behind") throw new OldPasswordError();
 			if (standing === "unsupported") throw new AdmissionUnavailableError();
 			const held = standing === "ready" ? await admissionStore(storage, syncKey).state() : null;
@@ -497,7 +590,7 @@ export function useSyncEnrollment(deps: SyncEnrollmentDeps): SyncEnrollment {
 				if (ev.kind !== "enrolled" || !ev.entryJson) return;
 				const added = joinerRoster(ev.entryJson);
 				if (!added) return; // ignore a malformed enrolled-event payload
-				void (async () => {
+				void oneGroupWriteAtATime(async () => {
 					const cur = await storage.getMeta<{ groupKey: string; roster: RosterPayload }>(
 						syncKey("sync.group"),
 					);
@@ -508,7 +601,7 @@ export function useSyncEnrollment(deps: SyncEnrollmentDeps): SyncEnrollment {
 					});
 					enrollUnsubRef.current?.();
 					enrollUnsubRef.current = null;
-				})();
+				});
 			});
 			// Stamped BEFORE the host arms its own timer, so the deadline the joiner and the UI
 			// count down to always falls at or before the inviter's local one. Never after: the
@@ -635,59 +728,89 @@ export function useSyncEnrollment(deps: SyncEnrollmentDeps): SyncEnrollment {
 				throw e;
 			}
 			await storage.writeVaultBlob(base64ToBytes(vaultBlobB64));
-			await storage.setMeta(syncKey("sync.group"), {
-				groupKey: code.groupKey,
-				roster: mergeRosters(roster, {
-					devices: [ownEntry],
-					revoked: [],
-					...(ownRecord ? { records: [ownRecord] } : {}),
-				}),
-			});
 			const slot = findPasswordSlot((await readDecodedBlob()).blob);
-			if (ownRecord?.kind === "admit" && slot) {
-				await admissionStore(storage, syncKey).setState({
-					slotId: bytesToBase64(slot.slotId),
-					key: ownRecord.key,
-					previous: [],
+			await oneGroupWriteAtATime(async () => {
+				await storage.setMeta(syncKey("sync.group"), {
+					groupKey: code.groupKey,
+					roster: mergeRosters(roster, {
+						devices: [ownEntry],
+						revoked: [],
+						...(ownRecord ? { records: [ownRecord] } : {}),
+					}),
 				});
-			}
+				if (ownRecord?.kind === "admit" && slot) {
+					await admissionStore(storage, syncKey).setState({
+						slotId: bytesToBase64(slot.slotId),
+						key: ownRecord.key,
+						previous: [],
+					});
+				}
+			});
 			await storage.setMeta("sync.relay", code.relay); // background uses this for ongoing sync
 			await storage.setMeta("sync.iceUrl", code.iceUrl ?? ""); // adopt the inviter's TURN endpoint
 			await shell.stopSyncSpike();
 
 			await unlock(method.password);
 		},
-		[shell, storage, syncKey, ensureClock, rotateDeviceId, unlock, readDecodedBlob],
+		[
+			shell,
+			storage,
+			syncKey,
+			ensureClock,
+			rotateDeviceId,
+			unlock,
+			readDecodedBlob,
+			oneGroupWriteAtATime,
+		],
 	);
 
 	// Revoke a device: a roster tombstone that ongoing sync gossips to peers (so it
 	// drops everywhere), then propagates back. Not a remote wipe — see docs/p2p-sync.md.
 	const removeDevice = useCallback(
 		async (deviceId: string): Promise<void> => {
-			const group = await storage.getMeta<{ groupKey: string; roster: RosterPayload }>(
-				syncKey("sync.group"),
-			);
-			if (!group) return;
-			const hlc = (await ensureClock()).send();
-			await storage.setMeta(syncKey("sync.group"), {
-				groupKey: group.groupKey,
-				roster: revokeDevice(group.roster, deviceId, hlc),
+			const removed = await oneGroupWriteAtATime(async () => {
+				const group = await storage.getMeta<{ groupKey: string; roster: RosterPayload }>(
+					syncKey("sync.group"),
+				);
+				if (!group) return false;
+				const hlc = (await ensureClock()).send();
+				await storage.setMeta(syncKey("sync.group"), {
+					groupKey: group.groupKey,
+					roster: revokeDevice(group.roster, deviceId, hlc),
+				});
+				return true;
 			});
-			// The removal stands either way, and the host looks again when sync next starts.
-			await shell.syncRosterChanged?.().catch(() => {});
+			if (removed) await tellHost();
 		},
-		[shell, storage, syncKey, ensureClock],
+		[storage, syncKey, ensureClock, oneGroupWriteAtATime, tellHost],
 	);
 
-	const removeWaitingDevice = useCallback(
-		async (deviceId: string): Promise<void> => {
+	/** `removeWaitingDevice` under the group lock: "declined" when it was declined here alone. */
+	const removeWaiting = useCallback(
+		async (seen: {
+			entry: RosterEntry;
+			introduced: boolean;
+		}): Promise<"refused" | "declined" | "removed"> => {
+			const deviceId = seen.entry.id;
 			const store = admissionStore(storage, syncKey);
 			const list = await store.waiting();
 			const waiting = list.find((w) => w.entry.id === deviceId);
+			if (
+				!waiting ||
+				!sameWaitingDevice(waiting.entry, seen.entry) ||
+				(waiting.introduced === true) !== seen.introduced
+			)
+				return "refused";
+			// One that only introduced itself is declined here alone. The devices a hearing turns up are
+			// mostly the user's own, and a removal in the roster would evict that device everywhere.
+			if (waiting.introduced) {
+				await store.decline(deviceId);
+				return "declined";
+			}
 			const group = await storage.getMeta<{ groupKey: string; roster: RosterPayload }>(
 				syncKey("sync.group"),
 			);
-			if (group) {
+			if (group && RosterIdSchema.safeParse(deviceId).success) {
 				// Tombstone the id and revoke its keys, so no roster brings it back under either. Never a
 				// key a member holds: a waiting entry could name one.
 				const held = new Set(
@@ -696,9 +819,10 @@ export function useSyncEnrollment(deps: SyncEnrollmentDeps): SyncEnrollment {
 						...(d.sigKey ? [d.sigKey] : []),
 					]),
 				);
-				const keys = waiting
-					? [waiting.entry.publicKey, ...(waiting.entry.sigKey ? [waiting.entry.sigKey] : [])]
-					: [];
+				const keys = [
+					waiting.entry.publicKey,
+					...(waiting.entry.sigKey ? [waiting.entry.sigKey] : []),
+				];
 				const revokedKeys = keys.filter((k) => !held.has(k));
 				const hlc = (await ensureClock()).send();
 				await storage.setMeta(syncKey("sync.group"), {
@@ -710,10 +834,21 @@ export function useSyncEnrollment(deps: SyncEnrollmentDeps): SyncEnrollment {
 					}),
 				});
 			}
-			await store.setWaiting(list.filter((w) => w.entry.id !== deviceId));
-			await shell.syncRosterChanged?.().catch(() => {});
+			await store.setWaiting(list.filter((w) => w !== waiting));
+			return "removed";
 		},
-		[shell, storage, syncKey, ensureClock],
+		[storage, syncKey, ensureClock],
+	);
+
+	/** Turn away the waiting device the user saw: refused (false) unless that id still waits with the
+	 * same keys, and as the same kind, so a device that changed since is never what is removed. */
+	const removeWaitingDevice = useCallback(
+		async (seen: { entry: RosterEntry; introduced: boolean }): Promise<boolean> => {
+			const out = await oneGroupWriteAtATime(() => removeWaiting(seen));
+			if (out === "removed") await tellHost();
+			return out !== "refused";
+		},
+		[oneGroupWriteAtATime, removeWaiting, tellHost],
 	);
 
 	return {
@@ -721,6 +856,7 @@ export function useSyncEnrollment(deps: SyncEnrollmentDeps): SyncEnrollment {
 		joinGroup,
 		removeDevice,
 		removeWaitingDevice,
+		letInWaitingDevice,
 		ensureOwnEntrySigned,
 		ensureGroupAdmission,
 		changeGroupPassword,

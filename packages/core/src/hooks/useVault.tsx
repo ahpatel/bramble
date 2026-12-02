@@ -245,9 +245,11 @@ import {
 	liveFiles,
 	makeClock,
 	mergeEntriesPayload,
+	type RosterEntry,
 	type SyncedSettings,
 	shownFiles,
 } from "../sync";
+import { withSyncGroupLock } from "../sync/group-lock";
 import { PER_VAULT_SYNC_KEYS, syncKeyFor } from "../sync/sync-keys";
 import type { FileTransferStatus } from "../sync/transport/blob-sync";
 import { base64ToBytes, bytesToBase64 } from "../util/bytes";
@@ -311,7 +313,11 @@ import {
 import { withVaultWriteLock } from "../vault/write-lock";
 import { type SyncedSettingsAccess, SyncedSettingsContext } from "./synced-settings";
 import { PER_VAULT_PREF_KEYS, PREF_ALIAS_PROVIDER } from "./usePrefs";
-import { type GroupPasswordChange, useSyncEnrollment } from "./useSyncEnrollment";
+import {
+	type GroupAdmission,
+	type GroupPasswordChange,
+	useSyncEnrollment,
+} from "./useSyncEnrollment";
 
 export type { WebauthnKeyMeta };
 export { entryDataSchema };
@@ -532,8 +538,9 @@ export interface VaultActions {
 	writeSetting(key: string, value: unknown): Promise<void>;
 	verifyMasterPassword(password: string): Promise<boolean>;
 	/** Check a typed master password and, when it's right, derive this device's group admission key
-	 * from it, letting in the devices that were waiting. False on a wrong password; derives nothing. */
-	confirmSyncPassword(password: string): Promise<boolean>;
+	 * from it, letting in the devices that were waiting. "wrong" derives nothing; otherwise where this
+	 * device then stands, "unsupported" when it can't check new devices at all. */
+	confirmSyncPassword(password: string): Promise<"wrong" | GroupAdmission>;
 	/** Check a recovery code against the vault's recovery slots without changing lock state. */
 	verifyRecoveryCode(code: string): Promise<boolean>;
 	/** Prove possession of a registered key (a tap) without changing lock state. */
@@ -593,9 +600,13 @@ export interface VaultActions {
 	): Promise<string>;
 	/** Revoke a device from the sync group (roster tombstone); propagates over ongoing sync. */
 	removeDevice(deviceId: string): Promise<void>;
-	/** Turn away a device waiting to be checked: forget it, and tombstone it so no roster brings it
-	 * back. */
-	removeWaitingDevice(deviceId: string): Promise<void>;
+	/** Turn away the waiting device the user saw: forget it, and tombstone it so no roster brings it
+	 * back, or decline one that only introduced itself here alone. False, and nothing done, when
+	 * that id no longer waits with those keys and as that kind. */
+	removeWaitingDevice(seen: { entry: RosterEntry; introduced: boolean }): Promise<boolean>;
+	/** Let in the waiting device the user saw, once this device has a key and a record under it names
+	 * that device, and only while that id still waits with those keys. Whether it came in. */
+	letInWaitingDevice(seen: RosterEntry): Promise<boolean>;
 }
 
 /** The full vault API: reactive state plus actions. */
@@ -2330,14 +2341,13 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 		[biometric, crypto, loadEntries, shell, activeId, t],
 	);
 
-	// Unlock, a password change and an invite rewrite the stored group after an unlock; one at a time, so neither writes back
-	// a copy read before the other's change.
-	const groupWrites = useRef<Promise<unknown>>(Promise.resolve());
-	const oneGroupWriteAtATime = useCallback(<T,>(run: () => Promise<T>): Promise<T> => {
-		const next = groupWrites.current.then(run, run);
-		groupWrites.current = next.catch(() => {});
-		return next;
-	}, []);
+	// Unlock, a password change, an invite, Let in and Remove rewrite the stored group, as do the sync
+	// host and the mailbox in other contexts: one at a time, so none writes back a copy read before
+	// another's change.
+	const oneGroupWriteAtATime = useCallback(
+		<T,>(run: () => Promise<T>): Promise<T> => withSyncGroupLock(run),
+		[],
+	);
 
 	// Device enrollment lives in its own hook; it consumes the shared clock, blob
 	// read, unlock, and entries-payload read from here.
@@ -2346,6 +2356,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 		joinGroup,
 		removeDevice,
 		removeWaitingDevice,
+		letInWaitingDevice,
 		ensureOwnEntrySigned,
 		ensureGroupAdmission,
 		changeGroupPassword,
@@ -2360,26 +2371,16 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 		oneGroupWriteAtATime,
 	});
 
-	groupPasswordChange.current = async (current, next, slotId) => {
-		const change = await oneGroupWriteAtATime(() => changeGroupPassword(current, next, slotId));
-		return (
-			change && {
-				...change,
-				publish: () => oneGroupWriteAtATime(change.publish),
-				revert: () => oneGroupWriteAtATime(change.revert),
-			}
-		);
-	};
+	groupPasswordChange.current = changeGroupPassword;
 	const confirmSyncPassword = useCallback(
-		async (password: string): Promise<boolean> => {
-			if (!(await verifyMasterPassword(password))) return false;
-			await oneGroupWriteAtATime(() => ensureGroupAdmission(password));
-			return true;
+		async (password: string): Promise<"wrong" | GroupAdmission> => {
+			if (!(await verifyMasterPassword(password))) return "wrong";
+			return ensureGroupAdmission(password);
 		},
-		[verifyMasterPassword, oneGroupWriteAtATime, ensureGroupAdmission],
+		[verifyMasterPassword, ensureGroupAdmission],
 	);
 	afterPasswordEntry.current = (password) => {
-		void oneGroupWriteAtATime(() => ensureGroupAdmission(password)).catch((e) => {
+		void ensureGroupAdmission(password).catch((e) => {
 			console.warn("[vault] deriving the group admission key failed; the next unlock retries:", e);
 		});
 	};
@@ -2397,14 +2398,14 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 		if (isLocked || !activeId) return;
 		if (signedVaultsRef.current.has(activeId)) return;
 		signedVaultsRef.current.add(activeId);
-		void oneGroupWriteAtATime(ensureOwnEntrySigned).catch((e) => {
+		void ensureOwnEntrySigned().catch((e) => {
 			signedVaultsRef.current.delete(activeId);
 			// Deliberately not surfaced: the user did not ask for this and cannot act on it. But a
 			// host that refuses to sign leaves the device reading "Unsigned" in Settings -> Sync
 			// forever, and silence there is undiagnosable from a bug report.
 			console.warn("[vault] roster signature backfill failed; will retry on next unlock:", e);
 		});
-	}, [isLocked, activeId, ensureOwnEntrySigned, oneGroupWriteAtATime]);
+	}, [isLocked, activeId, ensureOwnEntrySigned]);
 
 	// Setup-flow join: create a NEW vault from a pairing code, then run joinGroup in that vault's
 	// context. The join's device identity + blob are active-vault-scoped, so the new vault must be
@@ -2792,6 +2793,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 			startJoin,
 			removeDevice,
 			removeWaitingDevice,
+			letInWaitingDevice,
 		}),
 		[
 			unlock,
@@ -2855,6 +2857,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
 			startJoin,
 			removeDevice,
 			removeWaitingDevice,
+			letInWaitingDevice,
 		],
 	);
 

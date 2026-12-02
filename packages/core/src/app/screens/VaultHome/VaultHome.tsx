@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useVirtualizer } from "@tanstack/react-virtual";
+import { useVirtualizer, type VirtualItem } from "@tanstack/react-virtual";
 import {
 	ChevronDown,
 	ListChecks,
@@ -23,6 +23,7 @@ import { EntryRow } from "../../components/EntryRow";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../components/ui/utils";
 import type { CopyItem } from "../../entry-modes/types";
+import { useTextLarge, useTextScale } from "../../hooks/useDisplay";
 import { SelectionBar } from "./SelectionBar";
 import {
 	allSelected,
@@ -45,6 +46,21 @@ import {
 
 /** Ties the list's scroller to the router's saved position for it. */
 export const VAULT_LIST_SCROLL_ID = "vault-list";
+
+/**
+ * Row heights the list measured before it last unmounted, by row key. A restored scroll offset is
+ * in pixels, so it only lands on the same row if every row above it is as tall as it was: with
+ * names that wrap at a large text size, no single estimate is. The key carries the text scale, so
+ * heights measured at one size are never reused at another.
+ */
+let measuredRows: VirtualItem[] = [];
+
+/** A row with one line of name and one of detail, plus the 4px gap under it, at a text scale: 64
+ * at the default size. Rows that wrap are measured as they render. */
+function estimateRowHeight(scale: number): number {
+	const tile = 36 * (1 + (scale - 1) * 0.5);
+	return Math.round(Math.max(tile, 36 * scale + 2) + 26);
+}
 
 /** List-ready projection of an entry: shared id/name plus mode-contributed display fields. */
 export interface VaultListItem {
@@ -231,15 +247,44 @@ export function VaultHome({
 	// Virtualize the row list so a large vault (1000+ entries) mounts only the
 	// visible rows, not every EntryRow at once (the main open-time render cost).
 	const scrollRef = useRef<HTMLDivElement>(null);
+	const scale = useTextScale();
+	// Above the default text size the search, the overview and the list header would leave the
+	// list no room, so the whole screen scrolls as one instead and the list reads that scroll,
+	// starting `scrollMargin` below its top.
+	const large = useTextLarge();
+	const mainRef = useRef<HTMLElement>(null);
+	const rowsRef = useRef<HTMLDivElement>(null);
+	const [scrollMargin, setScrollMargin] = useState(0);
+	const hasRows = filtered.length > 0;
+	useLayoutEffect(() => {
+		const main = mainRef.current;
+		// The rows' box exists only while there are rows to show.
+		const rows = hasRows ? rowsRef.current : null;
+		if (!large || !main || !rows) {
+			setScrollMargin(0);
+			return;
+		}
+		const measure = () =>
+			setScrollMargin(
+				Math.round(
+					rows.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop,
+				),
+			);
+		measure();
+		// Anything above the rows that changes height moves them (the overview folding, a card).
+		const observer = new ResizeObserver(measure);
+		for (const child of main.children) observer.observe(child);
+		return () => observer.disconnect();
+	}, [large, hasRows]);
 	const rowVirtualizer = useVirtualizer({
 		count: filtered.length,
-		getScrollElement: () => scrollRef.current,
-		// Rows are a uniform 60px; +4 folds in the gap that was `space-y-1`. Must be the real
-		// height: a remount forgets measurements, so a restored offset is read through this.
-		estimateSize: () => 64,
+		getScrollElement: () => (large ? mainRef.current : scrollRef.current),
+		scrollMargin,
+		estimateSize: () => estimateRowHeight(scale),
 		overscan: 8,
 		initialOffset: initialScrollOffset,
-		getItemKey: (index) => filtered[index]?.id ?? index,
+		initialMeasurementsCache: measuredRows,
+		getItemKey: (index) => `${filtered[index]?.id ?? index}@${scale}`,
 	});
 	const leave = useRef(onLeave);
 	useEffect(() => {
@@ -247,10 +292,30 @@ export function VaultHome({
 	});
 	// A layout cleanup runs before React detaches the list, so scrollTop is still on screen. The
 	// virtualizer's own offset can lag it (a scroll whose event hasn't been handled yet).
-	useLayoutEffect(() => () => leave.current?.(scrollRef.current?.scrollTop ?? 0), []);
+	useLayoutEffect(
+		() => () => {
+			measuredRows = [...rowVirtualizer.itemSizeCache].map(([key, size]) => ({
+				key,
+				size,
+				index: 0,
+				start: 0,
+				end: size,
+				lane: 0,
+			}));
+			leave.current?.(rowVirtualizer.scrollElement?.scrollTop ?? 0);
+		},
+		[rowVirtualizer],
+	);
 
 	return (
-		<main className="flex-1 min-h-0 flex flex-col w-full max-w-5xl mx-auto px-4 py-5">
+		<main
+			ref={mainRef}
+			data-scroll-restoration-id={large ? VAULT_LIST_SCROLL_ID : undefined}
+			className="flex-1 min-h-0 flex flex-col w-full max-w-5xl mx-auto px-4 py-5 text-large:overflow-y-auto text-large:pt-0"
+		>
+			{/* The top padding, as a block that scrolls away: padding on the scroller would also
+			    hold the sticky list header that far below its top edge. */}
+			<div aria-hidden className="hidden text-large:block shrink-0 h-5" />
 			<VaultSearchBar
 				search={search}
 				onChange={onSearchChange}
@@ -273,95 +338,106 @@ export function VaultHome({
 			</button>
 
 			{!statsCollapsed && (
-				<div className="grid grid-cols-3 gap-3 mb-5">
-					<StatCard
-						label={t`Total Items`}
-						count={live.length}
-						selected={health === "all"}
-						onSelect={() => selectHealth("all")}
-					/>
-					<StatCard
-						label={t`At Risk`}
-						icon={<TrendingDown className="w-3 h-3 text-destructive" />}
-						count={atRisk}
-						tone="destructive"
-						selected={health === "atRisk"}
-						onSelect={() => selectHealth("atRisk")}
-					/>
-					<StatCard
-						label={t`Strong`}
-						icon={<TrendingUp className="w-3 h-3 text-primary" />}
-						count={strong}
-						tone="primary"
-						selected={health === "strong"}
-						onSelect={() => selectHealth("strong")}
-					/>
+				// Three across until large text leaves a card too narrow for its label, then one per line.
+				<div className="@container mb-5">
+					<div className="grid grid-cols-3 gap-3 @max-[18rem]:grid-cols-1 @max-[18rem]:gap-2">
+						<StatCard
+							label={t`Total Items`}
+							count={live.length}
+							selected={health === "all"}
+							onSelect={() => selectHealth("all")}
+						/>
+						<StatCard
+							label={t`At Risk`}
+							icon={<TrendingDown className="w-3 h-3 text-destructive" />}
+							count={atRisk}
+							tone="destructive"
+							selected={health === "atRisk"}
+							onSelect={() => selectHealth("atRisk")}
+						/>
+						<StatCard
+							label={t`Strong`}
+							icon={<TrendingUp className="w-3 h-3 text-primary" />}
+							count={strong}
+							tone="primary"
+							selected={health === "strong"}
+							onSelect={() => selectHealth("strong")}
+						/>
+					</div>
 				</div>
 			)}
 
-			<div className="flex-1 min-h-0 flex flex-col rounded-lg border border-border/50 bg-card/50 backdrop-blur-sm overflow-hidden">
-				{selectMode ? (
-					<SelectionBar
-						selectedEntries={selectedEntries}
-						hiddenCount={hiddenSelectedCount(selected, filtered)}
-						allVisibleSelected={allSelected(selected, filtered)}
-						onSelectAll={() => setSelected((prev) => selectAll(prev, filtered))}
-						onDeselectAll={() => setSelected(EMPTY_SELECTION)}
-						onExit={exitSelection}
-						// Clears the selection but stays in selection mode: finishing one action
-						// is usually the middle of a cleanup pass, not the end of it.
-						onActionDone={() => setSelected(EMPTY_SELECTION)}
-					/>
-				) : (
-					// No vertical padding on touch: the icon button already carries 14px of its own to
-					// reach a 44px tap target, and the row's height is that button. Stacking the
-					// container's 8px on top made a header that says "Items (12)" 60px tall.
-					<div className="shrink-0 px-4 py-2 pointer-coarse:py-0 border-b border-border/50 flex items-center justify-between gap-3">
-						{search.samePassword === undefined ? (
-							<h3 className="text-sm">
-								<Trans>Items ({filtered.length})</Trans>
-							</h3>
-						) : (
-							<div className="flex items-center gap-1 min-w-0">
-								<h3 className="text-sm truncate">
-									<Trans>Same password ({filtered.length})</Trans>
+			<div className="flex-1 min-h-0 flex flex-col rounded-lg border border-border/50 bg-card/50 backdrop-blur-sm overflow-hidden text-large:flex-none text-large:overflow-clip">
+				{/* Stays in view while the screen scrolls as one (large text), with the selection
+				    actions in it. */}
+				<div className="shrink-0 text-large:sticky text-large:top-0 text-large:z-20 text-large:bg-background">
+					{selectMode ? (
+						<SelectionBar
+							selectedEntries={selectedEntries}
+							hiddenCount={hiddenSelectedCount(selected, filtered)}
+							allVisibleSelected={allSelected(selected, filtered)}
+							onSelectAll={() => setSelected((prev) => selectAll(prev, filtered))}
+							onDeselectAll={() => setSelected(EMPTY_SELECTION)}
+							onExit={exitSelection}
+							// Clears the selection but stays in selection mode: finishing one action
+							// is usually the middle of a cleanup pass, not the end of it.
+							onActionDone={() => setSelected(EMPTY_SELECTION)}
+						/>
+					) : (
+						// No vertical padding on touch: the icon button already carries 14px of its own to
+						// reach a 44px tap target, and the row's height is that button. Stacking the
+						// container's 8px on top made a header that says "Items (12)" 60px tall.
+						<div className="shrink-0 px-4 py-2 pointer-coarse:py-0 border-b border-border/50 flex items-center justify-between gap-3">
+							{search.samePassword === undefined ? (
+								<h3 className="text-sm">
+									<Trans>Items ({filtered.length})</Trans>
 								</h3>
-								<Button
-									variant="ghost"
-									size="none"
-									onClick={() => onSearchChange({ samePassword: undefined })}
-									className="p-1.5 rounded-md shrink-0"
-									aria-label={t`Show all items`}
-									title={t`Show all items`}
-								>
-									<X className="w-3.5 h-3.5" />
-								</Button>
-							</div>
-						)}
-						{/* The only way into selection mode on a pointer surface; touch also has
+							) : (
+								<div className="flex items-center gap-1 min-w-0">
+									<h3 className="text-sm truncate">
+										<Trans>Same password ({filtered.length})</Trans>
+									</h3>
+									<Button
+										variant="ghost"
+										size="none"
+										onClick={() => onSearchChange({ samePassword: undefined })}
+										className="p-1.5 rounded-md shrink-0"
+										aria-label={t`Show all items`}
+										title={t`Show all items`}
+									>
+										<X className="w-3.5 h-3.5" />
+									</Button>
+								</div>
+							)}
+							{/* The only way into selection mode on a pointer surface; touch also has
 							long-press. Nothing to select in an empty list. */}
-						<Button
-							variant="ghost"
-							size="icon"
-							onClick={() => setSelectMode(true)}
-							disabled={filtered.length === 0}
-							aria-label={t`Select items`}
-							title={t`Select items`}
-							// Matches the exit button in SelectionBar, so the header keeps one
-							// height across both modes.
-							className="pointer-coarse:p-3.5"
-						>
-							<ListChecks className="w-4 h-4" />
-						</Button>
-					</div>
-				)}
+							<Button
+								variant="ghost"
+								size="icon"
+								onClick={() => setSelectMode(true)}
+								disabled={filtered.length === 0}
+								aria-label={t`Select items`}
+								title={t`Select items`}
+								// Matches the exit button in SelectionBar, so the header keeps one
+								// height across both modes.
+								className="pointer-coarse:p-3.5"
+							>
+								<ListChecks className="w-4 h-4" />
+							</Button>
+						</div>
+					)}
+				</div>
 				<div
 					ref={scrollRef}
-					data-scroll-restoration-id={VAULT_LIST_SCROLL_ID}
-					className="flex-1 min-h-0 overflow-y-auto p-2"
+					data-scroll-restoration-id={large ? undefined : VAULT_LIST_SCROLL_ID}
+					className="flex-1 min-h-0 overflow-y-auto p-2 text-large:flex-none text-large:overflow-visible"
 				>
 					{filtered.length > 0 ? (
-						<div className="relative w-full" style={{ height: rowVirtualizer.getTotalSize() }}>
+						<div
+							ref={rowsRef}
+							className="relative w-full"
+							style={{ height: rowVirtualizer.getTotalSize() }}
+						>
 							{rowVirtualizer.getVirtualItems().map((row) => {
 								const item = filtered[row.index];
 								if (!item) return null;
@@ -374,7 +450,7 @@ export function VaultHome({
 										// rows below it. Each row is transform-positioned (its own stacking
 										// context), so a z-index inside the row can't clear its neighbours.
 										className="absolute top-0 left-0 w-full pb-1 has-[[data-menu-open]]:z-10"
-										style={{ transform: `translateY(${row.start}px)` }}
+										style={{ transform: `translateY(${row.start - scrollMargin}px)` }}
 									>
 										<EntryRow
 											id={item.id}
@@ -461,7 +537,7 @@ function StatCard({ label, icon, count, tone, selected, onSelect }: StatCardProp
 			aria-pressed={selected}
 			disabled={count === 0 && !selected && tone !== undefined}
 			className={cn(
-				"relative block w-full overflow-hidden px-4 py-3 rounded-lg border text-left text-foreground bg-linear-to-br from-card to-background backdrop-blur-sm",
+				"relative block w-full overflow-hidden px-4 py-3 @max-[18rem]:py-2 rounded-lg border text-left text-foreground bg-linear-to-br from-card to-background backdrop-blur-sm",
 				selected
 					? tone === "destructive"
 						? "border-destructive/60"
@@ -475,14 +551,14 @@ function StatCard({ label, icon, count, tone, selected, onSelect }: StatCardProp
 					tone === "destructive" ? "from-destructive/5" : "from-primary/5",
 				)}
 			/>
-			<div className="relative">
-				<div className="flex items-center gap-1.5 mb-0.5">
+			<div className="relative @max-[18rem]:flex @max-[18rem]:items-center @max-[18rem]:justify-between @max-[18rem]:gap-3">
+				<div className="flex items-center gap-1.5 mb-0.5 min-w-0">
 					<p className="text-xs text-muted-foreground">{label}</p>
 					{icon}
 				</div>
 				<p
 					className={cn(
-						"text-2xl",
+						"text-2xl @max-[18rem]:text-base",
 						tone === "destructive" && "text-destructive",
 						tone === "primary" && "text-primary",
 					)}

@@ -153,7 +153,8 @@ interprocess = "2.4"
 winreg = "0.55"
 # Windows Hello unlock: KeyCredentialManager signs the challenge whose signature wraps the VEK.
 # Already in the tree via tauri. See src/biometric_windows.rs.
-windows = { version = "0.62.2", features = ["Foundation", "Security_Credentials", "Security_Cryptography", "Storage_Streams", "Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+# UI_ViewManagement: the system text size, for Settings' Text size (src/display.rs).
+windows = { version = "0.62.2", features = ["Foundation", "Security_Credentials", "Security_Cryptography", "Storage_Streams", "UI_ViewManagement", "Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
 # Building the pipe's DACL. `SecurityDescriptor::deserialize` takes the SDDL string form, and
 # widestring is how interprocess spells the UTF-16 it wants; the version tracks its own.
 widestring = "1"
@@ -192,6 +193,9 @@ keyring = { version = "3.6.3", features = [
     "linux-native",
     "crypto-rust",
 ] }
+# The GNOME text size through the desktop portal, for Settings' Text size (src/display.rs).
+# Already in the tree via tauri-plugin-single-instance.
+zbus = "5.9"
 
 # The native-messaging host Chrome spawns. Its own bin rather than a mode of the app binary:
 # the browser starts it on every launch, so it must not carry Tauri's startup cost, and

@@ -3,6 +3,11 @@
 	"name": "bramble-relay",
 	"main": "src/index.ts",
 	"compatibility_date": "2026-06-18",
+	// Released apps and every saved relay setting use the workers.dev address, so it stays on. The
+	// hosted relay.bramble.sh is a custom domain added in the dashboard, not a route here, so that
+	// self-hosters can deploy this file to their own account.
+	"workers_dev": true,
+	"preview_urls": false,
 	"migrations": [
 		{
 			"tag": "v1",

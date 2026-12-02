@@ -1,0 +1,71 @@
+---
+import TransparencyChecks from "@/components/TransparencyChecks.astro";
+import { LINKS } from "@/consts";
+import LegalLayout from "@/layouts/LegalLayout.astro";
+
+const doc = (path: string) => `${LINKS.github}/blob/main/${path}`;
+---
+
+<LegalLayout
+	title="Transparency"
+	description="The latest results of the public checks that compare Bramble's apps, desktop updates and servers with their source code."
+	path="/transparency"
+>
+	<Fragment slot="lead">
+		<p class="mb-10 text-lg text-muted-foreground">
+			You shouldn't have to take our word for it. These checks compare the apps you install, and the
+			code our servers run, with Bramble's public source. They run in public, and their latest results
+			are below, failures included.
+		</p>
+		<TransparencyChecks />
+	</Fragment>
+
+	<h2>What each check proves</h2>
+
+	<h3>Apps match their source</h3>
+	<p>
+		A release is reproducible when building it again from the same source gives the same files. Then
+		the app you install can't contain anything the source doesn't show. Every day, the checks rebuild
+		what the Chrome Web Store, addons.mozilla.org and the newest Android and Linux releases serve, and
+		compare them byte for byte.
+		<a href="/docs/verify-bramble#check-a-release-yourself">Check a release yourself</a>.
+	</p>
+
+	<h3>Desktop updates are in a public log</h3>
+	<p>
+		The desktop app installs an update only if it's in a public log that independent witnesses
+		countersign, so nobody can be quietly sent a different update from everyone else. Every day, a
+		monitor reads the log and checks that each entry made with Bramble's keys is a published release.
+		<a href="/docs/verify-bramble#desktop-updates-are-logged-in-public">How the log works</a>.
+	</p>
+
+	<h3>Our servers run the published code</h3>
+	<p>
+		The mailbox and the relay only ever see encrypted data, but what they keep about it, and for how
+		long, is up to their code. They're deployed only from the public source, and every hour a check
+		rebuilds the code that's live, compares it with what Cloudflare serves, and reports any change made
+		another way. Cloudflare itself still has to be trusted.
+		<a href={doc("docs/hosted-service-transparency.md")}>What the check covers</a>.
+	</p>
+
+	<h2>Releases</h2>
+	<p>
+		Nothing is built or signed until every test passes on the exact commit being released. Each
+		<a href={`${LINKS.github}/releases`}>release page</a> lists every change to security-sensitive code
+		since the previous release, or says there were none.
+	</p>
+
+	<h2>Security problems</h2>
+	<p>
+		Security problems are fixed, then disclosed in public
+		<a href={`${LINKS.github}/security/advisories`}>advisories</a>. To report one privately, use
+		<a href={`${LINKS.github}/security/advisories/new`}>GitHub's private reporting</a>. How the Windows
+		installer is signed is set out in the <a href="/code-signing">code signing policy</a>.
+	</p>
+
+	<h2>Money</h2>
+	<p>
+		Bramble is paid for by donations, grants and the optional mailbox. Where the money comes from is
+		<a href="/funding.json">published</a>.
+	</p>
+</LegalLayout>

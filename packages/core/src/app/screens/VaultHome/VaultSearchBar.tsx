@@ -115,7 +115,7 @@ function SelectPill<T extends string>({
 		>
 			<Icon className="w-3.5 h-3.5 shrink-0" />
 			{/* flex-1: the chevron sits at the edge, as it would on a real select. */}
-			<span className="flex-1 truncate text-left">{current}</span>
+			<span className="flex-1 truncate whitespace-nowrap text-left">{current}</span>
 			<ChevronDown className="w-3.5 h-3.5 shrink-0" />
 			<select
 				value={value}
@@ -314,83 +314,86 @@ export function VaultSearchBar({
 				{trailing}
 			</div>
 
-			<div className="flex items-center gap-2">
-				{/* Two controls of the same kind on a phone: the type filter is one
+			{/* With large text the two pills take a line each, rather than cutting their labels short. */}
+			<div className="@container">
+				<div className="flex items-center gap-2 @max-[15rem]:flex-wrap">
+					{/* Two controls of the same kind on a phone: the type filter is one
 					choice from a closed set, exactly what the sort control is, and the
 					five labels don't fit on a phone in any language we ship. Chips win
 					wherever they all fit, so they take over from `sm` up. */}
-				<SelectPill
-					icon={ListFilter}
-					label={t`Filter by type`}
-					value={search.type}
-					options={typeOptions}
-					onChange={(type) => onChange({ type })}
-					className="sm:hidden min-w-0 flex-1"
-				/>
+					<SelectPill
+						icon={ListFilter}
+						label={t`Filter by type`}
+						value={search.type}
+						options={typeOptions}
+						onChange={(type) => onChange({ type })}
+						className="sm:hidden min-w-0 flex-1 @max-[15rem]:basis-full"
+					/>
 
-				<fieldset
-					className="relative hidden sm:block flex-1 min-w-0 border-0 p-0 m-0"
-					aria-label={t`Filter by type`}
-				>
-					<div
-						ref={chipStrip.ref}
-						// overflow-y-hidden + touch-pan-x: horizontal only, so a vertical drag scrolls the list.
-						className="flex items-center gap-1.5 overflow-x-auto overflow-y-hidden touch-pan-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+					<fieldset
+						className="relative hidden sm:block flex-1 min-w-0 border-0 p-0 m-0"
+						aria-label={t`Filter by type`}
 					>
-						{typeOptions.map((chip) => {
-							const active = search.type === chip.value;
-							return (
-								<Button
-									key={chip.value}
-									variant="link"
-									size="none"
-									data-type={chip.value}
-									onClick={() => onChange({ type: chip.value })}
-									aria-pressed={active}
-									className={`shrink-0 whitespace-nowrap px-2.5 py-1 rounded-full text-xs border transition-colors focus-visible:-outline-offset-2 ${
-										active
-											? "bg-primary/15 border-primary/40 text-foreground"
-											: "border-border/50 text-muted-foreground hover:text-foreground hover:border-border"
-									}`}
-								>
-									{chip.label}
-								</Button>
-							);
-						})}
-					</div>
-					<ScrollEdgeFades strip={chipStrip} />
-				</fieldset>
+						<div
+							ref={chipStrip.ref}
+							// overflow-y-hidden + touch-pan-x: horizontal only, so a vertical drag scrolls the list.
+							className="flex items-center gap-1.5 overflow-x-auto overflow-y-hidden touch-pan-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+						>
+							{typeOptions.map((chip) => {
+								const active = search.type === chip.value;
+								return (
+									<Button
+										key={chip.value}
+										variant="link"
+										size="none"
+										data-type={chip.value}
+										onClick={() => onChange({ type: chip.value })}
+										aria-pressed={active}
+										className={`shrink-0 whitespace-nowrap px-2.5 py-1 rounded-full text-xs border transition-colors focus-visible:-outline-offset-2 ${
+											active
+												? "bg-primary/15 border-primary/40 text-foreground"
+												: "border-border/50 text-muted-foreground hover:text-foreground hover:border-border"
+										}`}
+									>
+										{chip.label}
+									</Button>
+								);
+							})}
+						</div>
+						<ScrollEdgeFades strip={chipStrip} />
+					</fieldset>
 
-				<SelectPill
-					icon={ArrowUpDown}
-					label={t`Sort`}
-					value={search.sort}
-					options={sortOptions}
-					onChange={(sort) => onChange({ sort })}
-					className="min-w-0 flex-1 sm:flex-none sm:shrink-0"
-				/>
-
-				{(attachedCount > 0 || search.attachments) && (
-					<FilterToggle
-						icon={Paperclip}
-						count={attachedCount}
-						pressed={search.attachments}
-						onToggle={() => onChange({ attachments: !search.attachments })}
-						label={t`Show items with attachments`}
-						title={t`Items with attachments`}
+					<SelectPill
+						icon={ArrowUpDown}
+						label={t`Sort`}
+						value={search.sort}
+						options={sortOptions}
+						onChange={(sort) => onChange({ sort })}
+						className="min-w-0 flex-1 sm:flex-none sm:shrink-0 @max-[15rem]:basis-full"
 					/>
-				)}
 
-				{(archivedCount > 0 || search.archived) && (
-					<FilterToggle
-						icon={Archive}
-						count={archivedCount}
-						pressed={search.archived}
-						onToggle={() => onChange({ archived: !search.archived })}
-						label={t`Show archived items`}
-						title={t`Archived items`}
-					/>
-				)}
+					{(attachedCount > 0 || search.attachments) && (
+						<FilterToggle
+							icon={Paperclip}
+							count={attachedCount}
+							pressed={search.attachments}
+							onToggle={() => onChange({ attachments: !search.attachments })}
+							label={t`Show items with attachments`}
+							title={t`Items with attachments`}
+						/>
+					)}
+
+					{(archivedCount > 0 || search.archived) && (
+						<FilterToggle
+							icon={Archive}
+							count={archivedCount}
+							pressed={search.archived}
+							onToggle={() => onChange({ archived: !search.archived })}
+							label={t`Show archived items`}
+							title={t`Archived items`}
+						/>
+					)}
+				</div>
 			</div>
 		</div>
 	);

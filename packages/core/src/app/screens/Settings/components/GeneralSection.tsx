@@ -457,7 +457,7 @@ export function GeneralSection() {
 										prefs.neverSaveSites.filter((h) => h !== host),
 									)
 								}
-								className="gap-1 px-2 py-0.5 text-[11px] rounded-md"
+								className="gap-1 px-2 py-0.5 text-[0.6875rem] rounded-md"
 								title={t`Remove ${host} from never-save list`}
 							>
 								{host}

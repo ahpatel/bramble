@@ -1,0 +1,193 @@
+---
+// The latest result of each public check, filled in from /api/checks (functions/api/checks.ts).
+// Without it, or without JavaScript, every row still links to its workflow's runs on GitHub.
+import CircleCheck from "@tabler/icons/outline/circle-check.svg";
+import CircleDashed from "@tabler/icons/outline/circle-dashed.svg";
+import CircleX from "@tabler/icons/outline/circle-x.svg";
+import ClockExclamation from "@tabler/icons/outline/clock-exclamation.svg";
+import { LINKS } from "@/consts";
+
+const runs = (workflow: string) => `${LINKS.github}/actions/workflows/${workflow}`;
+
+type Group = {
+	title: string;
+	cadence: string;
+	every: "hour" | "day";
+	report: string;
+	checks: { id: string; label: string; detail?: string }[];
+	note?: string;
+};
+
+const groups: Group[] = [
+	{
+		title: "Apps match their source",
+		cadence: "Rebuilt from source every day and compared with what each store serves.",
+		every: "day",
+		report: runs("verify-releases.yml"),
+		checks: [
+			{ id: "chromium", label: "Chrome extension" },
+			{ id: "firefox", label: "Firefox extension" },
+			{ id: "android", label: "Android app" },
+			{ id: "desktop-amd64", label: "Desktop app for Linux (Intel)" },
+			{ id: "desktop-arm64", label: "Desktop app for Linux (ARM)" },
+		],
+		note: "The desktop app for macOS and Windows can be checked by hand. The iPhone app can't be: the App Store re-encrypts every app it delivers.",
+	},
+	{
+		title: "Desktop updates are in a public log",
+		cadence: "Every entry checked against the published releases every day.",
+		every: "day",
+		report: runs("verify-releases.yml"),
+		checks: [{ id: "sigsum", label: "Sigsum log" }],
+	},
+	{
+		title: "Our servers run the published code",
+		cadence: "Checked every hour against Cloudflare's own records.",
+		every: "hour",
+		report: runs("service-watch.yml"),
+		checks: [
+			{ id: "mailbox", label: "Mailbox", detail: "mailbox.bramble.sh" },
+			{ id: "relay", label: "Signalling relay", detail: "relay.bramble.sh" },
+		],
+	},
+];
+---
+
+<section aria-labelledby="latest-results">
+	<h2 id="latest-results" class="text-xl font-semibold tracking-tight">Latest results</h2>
+	<p class="mt-2 text-sm text-muted-foreground" data-summary aria-live="polite">
+		Loading the latest results…
+	</p>
+	<noscript>
+		<p class="mt-2 text-sm text-muted-foreground">
+			Each check's reports are on GitHub: follow "Report" on any row.
+		</p>
+	</noscript>
+
+	{
+		groups.map((group) => (
+			<div class="mt-8">
+				<h3 class="font-semibold">{group.title}</h3>
+				<p class="mt-1 text-sm text-muted-foreground">{group.cadence}</p>
+				<ul class="mt-3 divide-y divide-border rounded-lg border border-border">
+					{group.checks.map((check) => (
+						<li
+							class="group flex items-start gap-3 px-4 py-3"
+							data-check={check.id}
+							data-every={group.every}
+							data-status="loading"
+						>
+							<span class="mt-0.5 size-5 shrink-0">
+								<CircleCheck class="hidden size-5 text-success group-data-[status=pass]:block" />
+								<CircleX class="hidden size-5 text-error group-data-[status=fail]:block" />
+								<ClockExclamation class="hidden size-5 text-warning group-data-[status=stale]:block" />
+								<CircleDashed class="hidden size-5 text-muted-foreground group-data-[status=none]:block group-data-[status=loading]:block group-data-[status=error]:block" />
+							</span>
+							<span class="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5">
+								<span>
+									<span class="font-medium">{check.label}</span>
+									{check.detail && (
+										<span class="ml-2 text-sm text-muted-foreground">{check.detail}</span>
+									)}
+								</span>
+								<span class="flex items-baseline gap-3 text-sm">
+									<span>
+										<span data-state>Loading</span><span class="text-muted-foreground" data-when />
+									</span>
+									<a
+										href={group.report}
+										class="underline underline-offset-4"
+										aria-label={`Report for ${check.label}`}
+										data-report
+									>
+										Report
+									</a>
+								</span>
+							</span>
+						</li>
+					))}
+				</ul>
+				{group.note && <p class="mt-2 text-sm text-muted-foreground">{group.note}</p>}
+			</div>
+		))
+	}
+</section>
+
+<script>
+	type Status = "pass" | "fail" | "stale" | "none" | "error";
+	type Check = { id: string; status: "pass" | "fail" | "none"; at?: string; url?: string };
+
+	const HOUR = 3_600_000;
+	// GitHub starts scheduled runs late, half a day late at times, so a pass stays recent for well
+	// over its schedule before it counts as not checked recently.
+	const RECENT: Record<string, number> = { hour: 4 * HOUR, day: 48 * HOUR };
+	const STATES: Record<Status, string> = {
+		pass: "Passing",
+		fail: "Failing",
+		stale: "Not checked recently",
+		none: "Not running yet",
+		error: "Couldn't load",
+	};
+
+	const relative = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+	function ago(ms: number): string {
+		const minutes = Math.max(0, Math.round(ms / 60_000));
+		if (minutes < 60) return relative.format(-minutes, "minute");
+		const hours = Math.round(minutes / 60);
+		if (hours < 48) return relative.format(-hours, "hour");
+		return relative.format(-Math.round(hours / 24), "day");
+	}
+
+	function show(row: HTMLElement, status: Status, check?: Check): void {
+		row.dataset.status = status;
+		const state = row.querySelector("[data-state]");
+		if (state) state.textContent = STATES[status];
+		const when = row.querySelector("[data-when]");
+		if (when && check?.at) {
+			const time = document.createElement("time");
+			time.dateTime = check.at;
+			time.title = new Date(check.at).toLocaleString();
+			time.textContent = `checked ${ago(Date.now() - Date.parse(check.at))}`;
+			when.replaceChildren(", ", time);
+		}
+		const report = row.querySelector<HTMLAnchorElement>("[data-report]");
+		if (report && check?.url) report.href = check.url;
+	}
+
+	async function load(): Promise<void> {
+		const rows = [...document.querySelectorAll<HTMLElement>("[data-check]")];
+		const summary = document.querySelector("[data-summary]");
+		let checks: Check[];
+		try {
+			const response = await fetch("/api/checks");
+			if (!response.ok) throw new Error(`HTTP ${response.status}`);
+			({ checks } = (await response.json()) as { checks: Check[] });
+		} catch {
+			for (const row of rows) show(row, "error");
+			if (summary)
+				summary.textContent =
+					"The latest results couldn't be loaded. Each check's reports are on GitHub.";
+			return;
+		}
+		const shown = rows.map((row) => {
+			const check = checks.find((c) => c.id === row.dataset.check);
+			let status: Status = check?.status ?? "none";
+			const recent = RECENT[row.dataset.every ?? "day"] ?? RECENT.day;
+			if (status === "pass" && check?.at && Date.now() - Date.parse(check.at) > recent)
+				status = "stale";
+			show(row, status, check);
+			return status;
+		});
+		const count = (status: Status) => shown.filter((s) => s === status).length;
+		if (summary)
+			summary.textContent =
+				count("pass") === shown.length
+					? `All ${shown.length} checks are passing.`
+					: `${(["pass", "fail", "stale", "none"] as const)
+							.filter((s) => count(s))
+							.map((s) => `${count(s)} ${STATES[s].toLowerCase()}`)
+							.join(", ")}.`;
+	}
+
+	load();
+</script>

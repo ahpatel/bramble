@@ -31,6 +31,10 @@ Nothing secret goes behind a flag.
 - `/privacy`: privacy policy (`src/pages/privacy.astro`)
 - `/support`: support / FAQ (`src/pages/support.astro`)
 - `/docs`: help articles and search (`src/pages/docs/`, articles in `src/content/docs/`)
+- `/transparency`: the latest result of each public check (`src/pages/transparency.astro`), read
+  from `/api/checks` (`functions/api/checks.ts`): the daily rebuilds and Sigsum monitor
+  (`verify-releases.yml`) and the hourly hosted-service checks (`service-watch.yml`), from
+  GitHub's API, cached for 15 minutes, so visitors' browsers never contact GitHub
 
 Pages are emitted as flat `.html` files (`build.format: "file"`). Cloudflare
 Pages serves them at the clean `/privacy` and `/support` paths (the canonical

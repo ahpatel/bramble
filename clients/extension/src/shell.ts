@@ -235,6 +235,16 @@ export const extensionShell: ShellAdapter = {
 	},
 	getDefaultPasswordManager: reconcileDefaultPasswordManager,
 	setDefaultPasswordManager,
+	// For the picker and save card on pages, which read it there. The key is content/text-scale.ts's
+	// TEXT_SIZE_KEY, spelled out: importing it would split the content script's flat bundle.
+	shareTextSize(step: number | null) {
+		const TEXT_SIZE_KEY = "display.textSize";
+		const done =
+			step === null
+				? api.storage.local.remove(TEXT_SIZE_KEY)
+				: api.storage.local.set({ [TEXT_SIZE_KEY]: step });
+		void done.catch(() => {});
+	},
 	async setAutofillEnabled(enabled: boolean) {
 		await api.runtime.sendMessage({ type: "AUTOFILL_SET_ENABLED", payload: { enabled } });
 	},

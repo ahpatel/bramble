@@ -210,6 +210,20 @@ const NEGATIVE_HINT_RE = alternation([
 	"\\bs(ö|o)k\\b",
 ]);
 
+/**
+ * A person's name. A signup form asks for one and a login form never does, so the signup scorer
+ * counts it as evidence, and rung 1 steps over it: where a form asks for the email, then a first
+ * name, then the password (Etsy), the box nearest the password is not the account.
+ */
+export const NAME_HINT_RE = /first.?name|last.?name|full.?name|given.?name|family.?name/i;
+
+/** True if `el` asks for a person's name, by its autocomplete token, its attributes or `label`. */
+export function isPersonNameField(el: HTMLInputElement, label: string): boolean {
+	const tokens = el.autocomplete?.toLowerCase().split(/\s+/) ?? [];
+	if (tokens.some((t) => t === "given-name" || t === "family-name" || t === "name")) return true;
+	return NAME_HINT_RE.test(`${attrHint(el)} ${label}`);
+}
+
 const USERNAME_TEXT_SELECTOR =
 	'input[type="text"]:not([readonly]):not([disabled]), input[type="email"]:not([readonly]):not([disabled]), input[type="tel"]:not([readonly]):not([disabled]), input:not([type]):not([readonly]):not([disabled])';
 
@@ -523,6 +537,7 @@ function findUsernameNearPassword(
 		if (c === password) return bestShown ?? best;
 		if (c.type === "password") continue;
 		if (NEGATIVE_HINT_RE.test(attrHint(c))) continue;
+		if (isPersonNameField(c, scan.label(c))) continue;
 		// c precedes password; keep the latest such candidate, the latest visible one apart.
 		best = c;
 		if (scan.shown(c)) bestShown = c;

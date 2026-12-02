@@ -91,7 +91,7 @@ export function FilePasswordDialog({
 					onChange={(e) => setConfirm(e.target.value)}
 					error={error ?? undefined}
 				/>
-				<div className="flex items-center justify-end gap-3 pt-1">
+				<div className="flex flex-wrap items-center justify-end gap-3 pt-1 text-large:*:grow">
 					<Button variant="secondary" size="sm" type="button" onClick={close} disabled={busy}>
 						<Trans>Cancel</Trans>
 					</Button>

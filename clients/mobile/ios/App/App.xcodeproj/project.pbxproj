@@ -36,6 +36,7 @@
 		B100000000000000000B0008 /* AppReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000A0004 /* AppReview.swift */; };
 		B100000000000000000B0009 /* NativeHttp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000A0005 /* NativeHttp.swift */; };
 		B100000000000000000B000A /* ScreenCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000A0006 /* ScreenCapture.swift */; };
+		B100000000000000000B000B /* DisplaySettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000A0007 /* DisplaySettings.swift */; };
 		DA77030FEB0F1014AA5F80D0 /* BrambleConstants.swift in Sources */ = {isa = PBXBuildFile; fileRef = 364AE8F9F5FF147BF36A0FDE /* BrambleConstants.swift */; };
 		F640023DF2FD4BE8BBD9503A /* vault_crypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB4181B60FCE1FC26E8FAE8C /* vault_crypto.swift */; };
 /* End PBXBuildFile section */
@@ -91,6 +92,7 @@
 		B100000000000000000A0004 /* AppReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppReview.swift; sourceTree = "<group>"; };
 		B100000000000000000A0005 /* NativeHttp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeHttp.swift; sourceTree = "<group>"; };
 		B100000000000000000A0006 /* ScreenCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenCapture.swift; sourceTree = "<group>"; };
+		B100000000000000000A0007 /* DisplaySettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisplaySettings.swift; sourceTree = "<group>"; };
 		DB4181B60FCE1FC26E8FAE8C /* vault_crypto.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = vault_crypto.swift; sourceTree = "<group>"; };
 		B100000000000000000B0005 /* vault_crypto.autofill.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = vault_crypto.autofill.swift; sourceTree = "<group>"; };
 		FF834C57F536934CFEE77A5F /* CredentialProviderViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CredentialProviderViewController.swift; sourceTree = "<group>"; };
@@ -195,6 +197,7 @@
 				B100000000000000000A0004 /* AppReview.swift */,
 				B100000000000000000A0005 /* NativeHttp.swift */,
 				B100000000000000000A0006 /* ScreenCapture.swift */,
+				B100000000000000000A0007 /* DisplaySettings.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -339,6 +342,7 @@
 				B100000000000000000B0008 /* AppReview.swift in Sources */,
 				B100000000000000000B0009 /* NativeHttp.swift in Sources */,
 				B100000000000000000B000A /* ScreenCapture.swift in Sources */,
+				B100000000000000000B000B /* DisplaySettings.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -503,7 +507,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 218147393;
+				CURRENT_PROJECT_VERSION = 218345024;
 				DEVELOPMENT_TEAM = BHGR3PP64J;
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
@@ -515,7 +519,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.31.0;
+				MARKETING_VERSION = 1.31.1;
 				OTHER_SWIFT_FLAGS = "$(inherited) \"-D\" \"COCOAPODS\" \"-DDEBUG\"";
 				PRODUCT_BUNDLE_IDENTIFIER = app.bramble.mobile;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -531,7 +535,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 218147393;
+				CURRENT_PROJECT_VERSION = 218345024;
 				DEVELOPMENT_TEAM = BHGR3PP64J;
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
@@ -543,7 +547,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.31.0;
+				MARKETING_VERSION = 1.31.1;
 				PRODUCT_BUNDLE_IDENTIFIER = app.bramble.mobile;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
@@ -572,8 +576,8 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				CURRENT_PROJECT_VERSION = 218147393;
-				MARKETING_VERSION = 1.31.0;
+				CURRENT_PROJECT_VERSION = 218345024;
+				MARKETING_VERSION = 1.31.1;
 				PRODUCT_BUNDLE_IDENTIFIER = app.bramble.mobile.AutoFillProbe;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -605,8 +609,8 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				CURRENT_PROJECT_VERSION = 218147393;
-				MARKETING_VERSION = 1.31.0;
+				CURRENT_PROJECT_VERSION = 218345024;
+				MARKETING_VERSION = 1.31.1;
 				PRODUCT_BUNDLE_IDENTIFIER = app.bramble.mobile.AutoFillProbe;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;

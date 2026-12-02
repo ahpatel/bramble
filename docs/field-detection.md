@@ -54,6 +54,13 @@ look-alikes at each rung, and carry localized search terms. Those matter more
 than they look: rung 1 takes the password's nearest preceding text input, so an
 untranslated search box in the header wins and the username gets typed into it.
 
+Rung 1 also steps over a box that asks for a person's name (`isPersonNameField`:
+a `given-name`, `family-name` or `name` token, or first, last, full, given or
+family name in its attributes or label). A login form never asks for one, and a
+signup can put one right before the password: Etsy asks for the email, then a
+first name, then the password. Taking the name there saved it as the login's
+username, and left the email box with no picker, so no email alias row either.
+
 Rungs 1 to 3 are language-free and carry ordinary login forms on any site. Rungs
 4 and 5 read prose, so `USERNAME_HINT_RE` carries localized identifier terms
 (issue #46). They decide only the shape rung 1 cannot help with: an

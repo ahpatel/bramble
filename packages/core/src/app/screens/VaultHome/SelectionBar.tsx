@@ -64,7 +64,7 @@ export function SelectionBar({
 				{/* Bulk actions run on the whole selection, so an off-screen part of it
 					can never go unmentioned. */}
 				{hiddenCount > 0 && (
-					<p className="text-[11px] text-muted-foreground truncate">
+					<p className="text-[0.6875rem] text-muted-foreground truncate">
 						<Plural
 							value={hiddenCount}
 							one="# hidden by the current filter"

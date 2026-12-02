@@ -457,6 +457,44 @@ describe("sync is pinned to one vault", () => {
 		expect(JSON.stringify(await groups())).toBe(before);
 	});
 
+	it("a stale session's hearing keeps nothing, and declines are each vault's own", async () => {
+		const seed = {
+			...seedTwoVaults(),
+			"sync.introduced:a": { devices: [], declined: [{ key: "pk-x", at: 1 }] },
+		};
+		stubChrome(seed, { [ACTIVE_VAULT_SESSION_KEY]: "b" });
+		const sync = await loadSync();
+		expect(await sync.syncIsDeclined("a", "pk-x")).toBe(true);
+		expect(await sync.syncIsDeclined("b", "pk-x")).toBe(false);
+		const phone = {
+			entry: {
+				id: "phone",
+				publicKey: "pk-phone",
+				label: "Phone",
+				addedAt: 1,
+				hlc: { wall: 1, counter: 0, node: "phone" },
+			},
+			records: [],
+			at: Date.now(),
+			introduced: true,
+		};
+		const before = JSON.stringify(await chrome.storage.local.get(null));
+		expect(await sync.sessionPushWaiting("a", JSON.stringify([phone]))).toEqual({
+			kept: [],
+			full: [],
+		});
+		expect(JSON.stringify(await chrome.storage.local.get(null))).toBe(before);
+	});
+
+	it("keeps when each device it heard out may be heard again, in that vault's own place", async () => {
+		stubChrome(seedTwoVaults(), { [ACTIVE_VAULT_SESSION_KEY]: "a" });
+		const sync = await loadSync();
+		const log = { v: 1, after: [{ key: "pk-x", until: 5, failures: 0 }] };
+		await sync.syncSaveHearings("a", log);
+		expect(await sync.syncLoadHearings("a")).toEqual(log);
+		expect(await sync.syncLoadHearings("b")).toBeUndefined();
+	});
+
 	it("does not sync when no vault is active", async () => {
 		stubChrome(seedTwoVaults(), {});
 		const sync = await loadSync();

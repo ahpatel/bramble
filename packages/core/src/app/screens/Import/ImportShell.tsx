@@ -679,7 +679,7 @@ export function ImportShell({
 							onClick={() => void onSystemTransfer(p)}
 							className="w-full flex items-center gap-3 p-4 rounded-lg border border-border/50 bg-card/50 backdrop-blur-sm text-left hover:border-border hover:bg-card/80 active:scale-[0.99] transition-all disabled:opacity-60"
 						>
-							<div className="flex items-center justify-center w-10 h-10 rounded-lg bg-linear-to-br from-primary/20 to-primary/10 shrink-0">
+							<div className="icon-sized flex items-center justify-center w-10 h-10 rounded-lg bg-linear-to-br from-primary/20 to-primary/10 shrink-0">
 								<ArrowLeftRight className="w-4 h-4 text-primary" />
 							</div>
 							<div className="min-w-0 flex-1">

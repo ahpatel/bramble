@@ -68,8 +68,10 @@ comments point here instead of repeating it.
 | [release-signing.md](release-signing.md) | Chrome Web Store packaging + signing |
 | [ci-releases.md](ci-releases.md) | Plan: move every build and signature to GitHub Actions, what it costs in trust, and the phases to get there |
 | [reproducible-builds.md](reproducible-builds.md) | Rebuilding a release from its tag and getting the published bytes: which targets do, why the build runs as x86_64 Linux, and the daily check against the stores |
+| [hosted-service-transparency.md](hosted-service-transparency.md) | The hosted mailbox and relay deploy only through CI; an hourly public check rebuilds each live commit, compares it with what Cloudflare serves, looks for anything else that sees its requests, and reads the audit log for changes made another way; what that still leaves to trust |
 | [update-transparency.md](update-transparency.md) | Desktop updates install only if logged in public Sigsum logs: the targeted-update threat, the proof check, the monitor, and the keys |
 | [apt-releases.md](apt-releases.md) | The Debian/Ubuntu channel end to end: R2 behind apt.bramble.sh, the container build, signing the index with a YubiKey-held key, and every failure hit getting there |
+| [display-accessibility.md](display-accessibility.md) | Plan: following the OS text size, contrast, bold text, motion and transparency settings on every surface, plus a Text size setting in Bramble; why text scales through the root with spacing pinned, the layout rules the spike found, and each platform's source |
 | [i18n.md](i18n.md) | Localization across core/iOS/Android/fastlane: Lingui macros, the LLM translation pipeline, commands, and CI/release gates |
 | [store-reviews.md](store-reviews.md) | The review ask: the one object holding every threshold, why iOS gets the OS prompt and no card while the browser gets a card and no API, and what to check before shipping a change |
 

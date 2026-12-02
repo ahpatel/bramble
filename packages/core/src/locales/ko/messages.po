@@ -73,8 +73,8 @@ msgstr "{0, plural, one {백업되지 않음: 첨부 파일 #개가 아직 이 �
 msgid "{0, plural, one {This backup has # attachment, which Bramble can't store on this device yet. Keep the backup file, which still has it.} other {This backup has # attachments, which Bramble can't store on this device yet. Keep the backup file, which still has them.}}"
 msgstr "{0, plural, one {이 백업에는 Bramble이 아직 이 기기에 저장할 수 없는 첨부 파일 #개가 있습니다. 해당 파일이 계속 들어 있는 백업 파일을 보관하세요.} other {이 백업에는 Bramble이 아직 이 기기에 저장할 수 없는 첨부 파일 #개가 있습니다. 해당 파일이 계속 들어 있는 백업 파일을 보관하세요.}}"
 
-#. placeholder {0}: shortKey(d.publicKey)
-#. placeholder {1}: addedOn(d.addedAt)
+#. placeholder {0}: fingerprint(publicKey)
+#. placeholder {1}: formatDate(addedAt)
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "{0} · added {1}"
 msgstr "{0} · {1} 추가됨"
@@ -364,6 +364,10 @@ msgstr "다른 기기에 이미 있습니다. 곧 다시 시도합니다."
 msgid "A device is online but can't connect to this one."
 msgstr "기기가 온라인 상태이지만 이 기기에 연결할 수 없습니다."
 
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "A device is trying to sync with this one."
+msgstr "기기가 이 기기와 동기화를 시도하고 있습니다."
+
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
 msgid "A one-time backup code that unlocks your vault if you're locked out."
 msgstr "잠긴 경우 저장소를 여는 일회용 백업 코드입니다."
@@ -537,8 +541,8 @@ msgid "Added {added}"
 msgstr "{added} 추가됨"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Added by an older version of Bramble. Update that device, then enter your master password on it."
-msgstr "이전 버전의 Bramble에서 추가되었습니다. 해당 기기를 업데이트한 다음 그 기기에서 마스터 비밀번호를 입력하십시오."
+#~ msgid "Added by an older version of Bramble. Update that device, then enter your master password on it."
+#~ msgstr "이전 버전의 Bramble에서 추가되었습니다. 해당 기기를 업데이트한 다음 그 기기에서 마스터 비밀번호를 입력하십시오."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Added from a device using a different master password. Make the passwords match."
@@ -1499,6 +1503,10 @@ msgstr "계속"
 msgid "Continue in a window"
 msgstr "창에서 계속"
 
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "Contrast"
+msgstr "대비"
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Controls which URLs this entry will offer credentials for."
 msgstr "이 항목이 로그인 정보를 제공할 URL을 제어합니다."
@@ -1608,6 +1616,10 @@ msgstr "유출 여부를 확인할 수 없습니다"
 msgid "Couldn't export the backup: {0}"
 msgstr "백업을 내보내지 못했습니다: {0}"
 
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Couldn't let it in."
+msgstr "들여보낼 수 없었습니다."
+
 #: packages/core/src/app/screens/Import/components/KdbxUnlock.tsx
 msgid "Couldn't open this database."
 msgstr "이 데이터베이스를 열 수 없습니다."
@@ -1628,6 +1640,10 @@ msgstr "해당 전송을 읽을 수 없습니다."
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 msgid "Couldn't read this file."
 msgstr "이 파일을 읽을 수 없습니다."
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Couldn't remove it. It changed: look again."
+msgstr "제거하지 못했습니다. 변경되었으니 다시 확인하세요."
 
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 msgid "Couldn't restore this backup."
@@ -1757,6 +1773,7 @@ msgstr "매일"
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Dark"
 msgstr "다크"
+
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Default password manager"
@@ -2078,6 +2095,10 @@ msgstr "잠금을 해제하려면 비상 코드를 입력하세요. 이전 버�
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Enter your master password so this device can check which devices may sync with it."
 msgstr "이 기기와 동기화할 수 있는 기기를 확인할 수 있도록 마스터 비밀번호를 입력하십시오."
+
+#: packages/core/src/app/components/WaitingDeviceCard.tsx
+msgid "Enter your master password so your other devices can sync with this one."
+msgstr "다른 기기가 이 기기와 동기화할 수 있도록 마스터 비밀번호를 입력하십시오."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Enter your master password to authorize the new device. This proves the request came from you, not just a device that was already unlocked."
@@ -2546,6 +2567,10 @@ msgstr "이 백업의 마스터 비밀번호가 올바르지 않습니다."
 #~ msgid "Incorrect recovery code"
 #~ msgstr "복구 코드가 올바르지 않습니다."
 
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "Increase contrast"
+msgstr "대비 증가"
+
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Interrupted: Bramble was closed before this backup was confirmed. It will run again next time you open Bramble."
 msgstr "중단됨: 이 백업이 확인되기 전에 Bramble이 종료되었습니다. 다음에 Bramble을 열면 다시 실행됩니다."
@@ -2771,9 +2796,22 @@ msgstr "{0} 항목이 호스트 이름이 아니므로 {1}에서 제외했습니
 msgid "Length"
 msgstr "길이"
 
+#. placeholder {0}: label || "device"
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Let {0} in"
+msgstr "{0} 들여보내기"
+
 #: packages/core/src/app/components/SshAgentRequests.tsx
 msgid "Let {server} use your SSH keys?"
 msgstr "{server}이(가) 사용자의 SSH 키를 사용하도록 허용하시겠습니까?"
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Let in"
+msgstr "들여보내기"
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Let it in if it's yours."
+msgstr "본인 것이라면 들여보내세요."
 
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Light"
@@ -2889,6 +2927,10 @@ msgstr "Bramble을 기본 비밀번호 관리자로 설정하시겠습니까?"
 #: packages/core/src/app/components/DefaultManagerCard.tsx
 msgid "Make default"
 msgstr "기본으로 설정"
+
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "Make text larger or smaller than your system's"
+msgstr "시스템보다 텍스트를 크거나 작게 조절"
 
 #: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
@@ -3233,6 +3275,10 @@ msgstr "로그인 저장 제안"
 msgid "Older version on the other device? Compare this instead:"
 msgstr "다른 기기에 이전 버전이 있나요? 대신 이것을 비교하세요:"
 
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "On"
+msgstr "켬"
+
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "One-click sign-in for {name} is coming in a future update. For now, pick a provider under \"Bring your own storage\"."
 msgstr "{name}용 원클릭 로그인은 향후 업데이트에서 제공될 예정입니다. 지금은 \"자체 스토리지 가져오기\" 아래에서 제공업체를 선택하세요."
@@ -3288,6 +3334,10 @@ msgstr "암호화된 .bramble 백업을 열어 이 기기의 보관함으로 만
 msgid "Open attachment"
 msgstr "첨부파일 열기"
 
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Open Bramble on that device and enter your master password there."
+msgstr "해당 기기에서 Bramble을 열고 거기서 마스터 비밀번호를 입력하세요."
+
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 msgid "Open Bramble on this computer, go to Settings and choose Connect a browser, then press Link here. Both screens will show the same symbols."
 msgstr "이 컴퓨터에서 Bramble을 열고 설정에서 브라우저 연결을 선택한 다음 여기에 연결을 누르세요. 두 화면에 같은 기호가 표시됩니다."
@@ -3299,6 +3349,10 @@ msgstr "이 컴퓨터에서 Bramble을 열고 설정에서 브라우저 연결�
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Open Bramble on your other device and scan the code, or paste it there."
 msgstr "다른 기기에서 Bramble을 열고 코드를 스캔하거나 붙여넣으세요."
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Open Bramble on your other devices and enter your master password there."
+msgstr "다른 기기에서 Bramble을 열고 마스터 비밀번호를 입력하십시오."
 
 #: packages/core/src/app/screens/Import/components/KdbxUnlock.tsx
 msgid "Open database"
@@ -3878,6 +3932,10 @@ msgstr "복원 중…"
 msgid "Reused"
 msgstr "재사용됨"
 
+#: packages/core/src/app/components/WaitingDeviceCard.tsx
+msgid "Review"
+msgstr "검토"
+
 #. placeholder {0}: provider.label
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Review what we found in your {0} export"
@@ -4317,6 +4375,10 @@ msgstr "로그인하면 Bramble이 자체 {name} 폴더에 암호화된 백업�
 msgid "Sites you've muted"
 msgstr "음소거한 사이트"
 
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "Size"
+msgstr "크기"
+
 #: packages/core/src/app/components/VaultColorPicker.tsx
 msgid "Sky"
 msgstr "스카이"
@@ -4341,6 +4403,7 @@ msgstr "문제가 발생했습니다"
 msgid "Something went wrong after linking."
 msgstr "연동 후 문제가 발생했습니다."
 
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #: packages/core/src/hooks/useCryptoErrorMessage.tsx
 msgid "Something went wrong. Please try again."
 msgstr "문제가 발생했습니다. 다시 시도해 주세요."
@@ -4441,6 +4504,10 @@ msgstr "강도"
 msgid "Strong"
 msgstr "강함"
 
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "Stronger text and borders, and no see-through panels"
+msgstr "더 강한 텍스트와 테두리, 반투명 패널 사용 안 함"
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Subdomain match"
 msgstr "하위 도메인 일치"
@@ -4503,6 +4570,18 @@ msgstr "메일함을 통해 동기화됨 {0}"
 msgid "System"
 msgstr "시스템"
 
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "System ({systemPercent})"
+msgstr "시스템 ({systemPercent})"
+
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "System (off)"
+msgstr "시스템(끔)"
+
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "System (on)"
+msgstr "시스템(켬)"
+
 #: packages/core/src/app/bulk-actions/tags.tsx
 msgid "Tag"
 msgstr "태그"
@@ -4556,6 +4635,10 @@ msgstr "틸"
 #: packages/core/src/app/components/SasDisplay.tsx
 msgid "Telephone"
 msgstr "전화"
+
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "Text size"
+msgstr "텍스트 크기"
 
 #: packages/core/src/app/screens/Settings/components/BrowserUnlockKeysSection.tsx
 #~ msgid "That browser asks for its master password next time."
@@ -4895,6 +4978,10 @@ msgstr "이 기기"
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
 msgid "This device can't add devices right now: your other devices no longer recognize it. Disconnect, then join again with a code from another device."
 msgstr "이 기기는 지금 기기를 추가할 수 없습니다. 다른 기기가 더 이상 이 기기를 인식하지 않습니다. 연결을 해제한 다음 다른 기기의 코드로 다시 연결하세요."
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "This device can't check new devices."
+msgstr "이 기기에서는 새 기기를 확인할 수 없습니다."
 
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 msgid "This device doesn't trust the mailbox's certificate"

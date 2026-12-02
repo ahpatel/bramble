@@ -19,7 +19,7 @@ import {
 	linkOutcome,
 } from "../../sync/link-outcome";
 import type { PairingSas } from "../../sync/pairing-sas";
-import { syncKeyFor } from "../../sync/sync-keys";
+import { leaveGroup, syncKeyFor } from "../../sync/sync-keys";
 import { sha256Hex } from "../../util/hash";
 import {
 	type CarriedTarget,
@@ -419,9 +419,10 @@ export function useDesktopLink({
 								crypto.withVault?.(oldId) ?? crypto,
 							)
 						: { targets: [], unreadable: 0 };
-				if (removedFrom.current) {
+				const leaving = removedFrom.current;
+				if (leaving) {
 					await shell.stopSyncSpike();
-					await storage.removeMeta(syncKeyFor("sync.group", removedFrom.current));
+					await leaveGroup(storage, (k) => syncKeyFor(k, leaving));
 				}
 				const opened = await startJoin(invite, { kind: "password", password }, undefined, {
 					viaLink: linkedBy === "emoji",

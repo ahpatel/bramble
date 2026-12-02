@@ -241,7 +241,7 @@ function VersionCard({
 			<div className="flex items-baseline justify-between gap-2">
 				<p className="font-medium text-foreground">{title}</p>
 				{saved !== undefined && (
-					<p className="text-[10px] text-muted-foreground">{t`Saved ${formatDateTime(saved)}`}</p>
+					<p className="text-2xs text-muted-foreground">{t`Saved ${formatDateTime(saved)}`}</p>
 				)}
 			</div>
 			<p className="text-base truncate">{entry.name}</p>

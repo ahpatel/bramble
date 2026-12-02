@@ -7,6 +7,7 @@ import type { PeerSession } from "./mesh";
 import { currentRoster } from "./peer-auth";
 import type { MeshSession } from "./peer-session";
 import {
+	judgeIntroduction,
 	judgeRosterEnvelope,
 	type RosterSyncWasm,
 	reapRevoked,
@@ -334,6 +335,149 @@ describe("judgeRosterEnvelope (the group admission key)", () => {
 	});
 });
 
+describe("judgeIntroduction (a peer this device's roster doesn't hold)", () => {
+	const entry = (id: string, extra: Partial<RosterEntry> = {}): RosterEntry => ({
+		id,
+		publicKey: `pk-${id}`,
+		label: id,
+		addedAt: 1,
+		hlc: { wall: 5, counter: 0, node: id },
+		sigKey: `sk-${id}`,
+		sig: "valid",
+		...extra,
+	});
+	const admit = (key: string, sig: string, ...entries: RosterEntry[]): AdmissionRecord => ({
+		kind: "admit",
+		key,
+		devices: entries.map((e) => ({
+			id: e.id,
+			publicKey: e.publicKey,
+			sigKey: e.sigKey,
+			addedAt: e.addedAt,
+		})),
+		sig,
+	});
+	const wasm = {
+		roster_verify: async (_p: string, _m: string, sig: string) => sig === "valid",
+	} as unknown as RosterSyncWasm;
+	const laptop = entry("laptop");
+	const phone = entry("phone");
+	const keyed = { slotId: "s", key: "K", previous: [] as string[] };
+	const hear = (
+		remote: RosterPayload,
+		{
+			here = { devices: [laptop], revoked: [] } as RosterPayload,
+			own = keyed as typeof keyed | null,
+			host = wasm,
+		} = {},
+	) =>
+		judgeIntroduction(
+			{ roster: here, wasm: host, fetchAdmission: async () => own },
+			encodeRoster(remote),
+			phone.publicKey,
+		);
+	const theirs = (
+		records: AdmissionRecord[] = [admit("K", "valid", phone)],
+		devices = [phone, laptop],
+	) => ({
+		devices,
+		revoked: [],
+		records,
+	});
+
+	it("keeps the device itself waiting, with the records that name it", async () => {
+		const tablet = entry("tablet");
+		const heard = await hear(
+			theirs([admit("K", "valid", phone), admit("K", "valid", tablet)], [phone, tablet, laptop]),
+		);
+		expect(heard).toMatchObject({
+			entry: phone,
+			records: [admit("K", "valid", phone)],
+			introduced: true,
+		});
+	});
+
+	it("also when this device has no key yet, to let in once the password is typed", async () => {
+		expect((await hear(theirs(), { own: null }))?.entry.id).toBe("phone");
+	});
+
+	it("never takes its word on removals or anyone else's keys: only its own entry is kept", async () => {
+		const remote: RosterPayload = {
+			...theirs(),
+			revoked: [{ id: "laptop", hlc: { wall: 9, counter: 0, node: "phone" } }],
+			revokedKeys: [laptop.publicKey],
+		};
+		const heard = await hear(remote);
+		expect(heard?.entry).toEqual(phone);
+		expect(Object.keys(heard ?? {}).sort()).toEqual(["at", "entry", "introduced", "records"]);
+	});
+
+	it("refuses an entry that isn't signed by it", async () => {
+		const unsigned = { ...phone, sigKey: undefined, sig: undefined };
+		expect(await hear(theirs(undefined, [unsigned, laptop]))).toBeNull();
+		expect(await hear(theirs(undefined, [{ ...phone, sig: "forged" }, laptop]))).toBeNull();
+	});
+
+	it("refuses a roster with no entry for its key, or two", async () => {
+		expect(await hear(theirs(undefined, [laptop]))).toBeNull();
+		const twin = entry("phone-2", { publicKey: phone.publicKey });
+		expect(await hear(theirs(undefined, [phone, twin, laptop]))).toBeNull();
+	});
+
+	it("refuses a removed device, and an id a member holds under another key", async () => {
+		const removed = {
+			devices: [laptop],
+			revoked: [{ id: "phone", hlc: { wall: 9, counter: 0, node: "laptop" } }],
+		};
+		expect(await hear(theirs(), { here: removed })).toBeNull();
+		const taken = {
+			devices: [laptop, entry("phone", { publicKey: "pk-other", sigKey: "sk-other" })],
+			revoked: [],
+		};
+		expect(await hear(theirs(), { here: taken })).toBeNull();
+	});
+
+	it("refuses one that claims a member's signing key", async () => {
+		const claims = { ...phone, sigKey: laptop.sigKey };
+		expect(await hear(theirs(undefined, [claims, laptop]))).toBeNull();
+	});
+
+	it("refuses an entry stamped in the future", async () => {
+		const ahead = { ...phone, hlc: { wall: Date.now() + 86_400_000, counter: 0, node: "phone" } };
+		expect(await hear(theirs([admit("K", "valid", ahead)], [ahead, laptop]))).toBeNull();
+	});
+
+	it("refuses a device on a removed key, even one a record it trusts names", async () => {
+		// Only a member's roster brings a removed key back.
+		for (const key of [phone.publicKey, phone.sigKey as string]) {
+			const here = { devices: [laptop], revoked: [], revokedKeys: [key] };
+			expect(await hear(theirs(), { here })).toBeNull();
+		}
+	});
+
+	it("drops records whose signature fails, and keeps only those it trusts", async () => {
+		const junk = ["J1", "J2", "J3", "J4"].map((k) => admit(k, "valid", phone));
+		const records = [...junk, admit("F", "forged", phone), admit("K", "valid", phone)];
+		expect((await hear(theirs(records)))?.records).toEqual([admit("K", "valid", phone)]);
+		// With no key it can't tell which to trust, and keeps four.
+		const unkeyed = await hear(theirs(records), { own: null });
+		expect(unkeyed?.records).toHaveLength(4);
+		expect(unkeyed?.records).not.toContainEqual(admit("F", "forged", phone));
+	});
+
+	it("hears nothing on a host that can't check signatures", async () => {
+		expect(await hear(theirs(), { host: {} as RosterSyncWasm })).toBeNull();
+	});
+
+	it("checks no signature but its entry's and the records naming it", async () => {
+		const verify = vi.fn(async (_p: string, _m: string, sig: string) => sig === "valid");
+		const host = { roster_verify: verify } as unknown as RosterSyncWasm;
+		const others = Array.from({ length: 10 }, (_, n) => admit(`L${n}`, "valid", laptop));
+		await hear(theirs([...others, admit("K", "valid", phone)]), { host });
+		expect(verify).toHaveBeenCalledTimes(2);
+	});
+});
+
 describe("reapRevoked", () => {
 	it("closes and drops a peer no longer in the current roster; keeps active members", () => {
 		const revokedClose = vi.fn();
@@ -529,6 +673,44 @@ describe("what each tick sends", () => {
 		);
 		await vi.advanceTimersByTimeAsync(0);
 		expect(got).toEqual(["from-a"]);
+	});
+
+	it("puts the roster ahead of the vault, so a device that only hears it out stops there", async () => {
+		const ab = pipe("aaaa", "bbbb");
+		const sent: string[] = [];
+		const send = ab.aaaa!.channel.send.bind(ab.aaaa!.channel);
+		const aEnd = {
+			...ab.aaaa!,
+			channel: {
+				...ab.aaaa!.channel,
+				send: (m: string) => {
+					sent.push(m);
+					send(m);
+				},
+			},
+		};
+		sessions.push(
+			await startRosterSync({
+				relayUrl: "wss://relay.invalid",
+				groupKeyB64: "unused",
+				devicePrivB64: "priv-aaaa",
+				devicePubB64: "aaaa",
+				roster: rosterOf(["aaaa", "bbbb"]),
+				wasm: identityWasm(),
+				report: () => {},
+				fetchLocalPayload: async () => "vault",
+				pushRemotePayload: async () => {},
+				fetchLocalRoster: async () => encodeRoster(rosterOf(["aaaa", "bbbb"])),
+				peerSource: async ({ onPeer }) => {
+					onPeer(aEnd);
+					return { stop() {} };
+				},
+			}),
+		);
+		await device("bbbb", [ab.bbbb!], { payload: "b" });
+		await vi.advanceTimersByTimeAsync(0);
+		const envelope = sent.find((m) => m.includes('"entries"'));
+		expect(envelope?.startsWith('{"roster":')).toBe(true);
 	});
 
 	it("sends an unchanged vault once, and keeps the peer with heartbeats", async () => {

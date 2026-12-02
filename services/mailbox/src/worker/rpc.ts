@@ -42,20 +42,19 @@ export interface AccountsRpc {
 	remove(accountId: string): Promise<void>;
 }
 
-export class Accounts extends WorkerEntrypoint<Env> implements AccountsRpc {
-	private get db() {
-		return drizzle(this.env.DB, { schema });
-	}
+// Outside the class: anything on its prototype, a private getter included, is callable over RPC.
+const database = (env: Env) => drizzle(env.DB, { schema });
 
+export class Accounts extends WorkerEntrypoint<Env> implements AccountsRpc {
 	open(): Promise<{ number: string; accountId: string }> {
 		return flat(async () =>
-			openAccount(this.db, await accountKey(this.env.ACCOUNT_KEY), Date.now()),
+			openAccount(database(this.env), await accountKey(this.env.ACCOUNT_KEY), Date.now()),
 		);
 	}
 
 	resolve(number: string): Promise<string | null> {
 		return flat(async () =>
-			resolveAccount(this.db, await accountKey(this.env.ACCOUNT_KEY), number),
+			resolveAccount(database(this.env), await accountKey(this.env.ACCOUNT_KEY), number),
 		);
 	}
 
@@ -64,14 +63,14 @@ export class Accounts extends WorkerEntrypoint<Env> implements AccountsRpc {
 		days: number,
 		op: string,
 	): Promise<{ paidThrough: number; applied: boolean }> {
-		return flat(() => credit(this.db, accountId, days, op, Date.now()));
+		return flat(() => credit(database(this.env), accountId, days, op, Date.now()));
 	}
 
 	freeze(accountId: string, frozen: boolean): Promise<void> {
-		return flat(() => freeze(this.db, accountId, frozen));
+		return flat(() => freeze(database(this.env), accountId, frozen));
 	}
 
 	remove(accountId: string): Promise<void> {
-		return flat(() => deleteAccount(this.db, r2Bodies(this.env.BODIES), accountId));
+		return flat(() => deleteAccount(database(this.env), r2Bodies(this.env.BODIES), accountId));
 	}
 }

@@ -1,4 +1,4 @@
-import { type ComponentProps, forwardRef, type ReactNode, useId } from "react";
+import { type ComponentProps, type CSSProperties, forwardRef, type ReactNode, useId } from "react";
 import { FieldOutline, type FieldSize } from "./field-outline";
 import { cn } from "./utils";
 
@@ -16,7 +16,8 @@ interface TextFieldProps extends Omit<ComponentProps<"input">, "id" | "placehold
 interface SizeClasses {
 	/** Padding and text size on the input itself. */
 	input: string;
-	/** Room made for each adornment, and where the leading one sits. */
+	/** Room made for each adornment, and where the leading one sits. The room grows with the
+	 * icon in it (--icon-scale), or a large text size would slide the text under the icon. */
 	startPad: string;
 	startPos: string;
 	endPad: string;
@@ -26,6 +27,9 @@ interface SizeClasses {
 	labelStart: string;
 	/** Where the label goes once it floats, on focus or on having a value. */
 	float: string;
+	/** The label's inset from an edge, bare and beside an adornment, for the room it has. */
+	inset: string;
+	adornedInset: string;
 }
 
 /**
@@ -35,23 +39,27 @@ interface SizeClasses {
 const SIZES: Record<FieldSize, SizeClasses> = {
 	md: {
 		input: "px-3 pt-3 pb-3 text-sm",
-		startPad: "pl-10",
+		startPad: "pl-[calc(24px_+_16px*var(--icon-scale))]",
 		startPos: "left-3",
-		endPad: "pr-10",
+		endPad: "pr-[calc(24px_+_16px*var(--icon-scale))]",
 		label: "text-sm left-3",
-		labelStart: "left-10",
+		labelStart: "left-[calc(24px_+_16px*var(--icon-scale))]",
 		float:
 			"peer-focus:top-0 peer-focus:scale-75 peer-focus:left-3 peer-[:not(:placeholder-shown)]:top-0 peer-[:not(:placeholder-shown)]:scale-75 peer-[:not(:placeholder-shown)]:left-3",
+		inset: "12px",
+		adornedInset: "(24px + 16px * var(--icon-scale))",
 	},
 	sm: {
 		input: "px-2.5 pt-2 pb-2 text-xs",
-		startPad: "pl-8",
+		startPad: "pl-[calc(18px_+_14px*var(--icon-scale))]",
 		startPos: "left-2.5",
-		endPad: "pr-8",
+		endPad: "pr-[calc(18px_+_14px*var(--icon-scale))]",
 		label: "text-xs left-2.5",
-		labelStart: "left-8",
+		labelStart: "left-[calc(18px_+_14px*var(--icon-scale))]",
 		float:
 			"peer-focus:top-0 peer-focus:scale-75 peer-focus:left-2.5 peer-[:not(:placeholder-shown)]:top-0 peer-[:not(:placeholder-shown)]:scale-75 peer-[:not(:placeholder-shown)]:left-2.5",
+		inset: "10px",
+		adornedInset: "(18px + 14px * var(--icon-scale))",
 	},
 };
 
@@ -66,6 +74,12 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
 	const id = useId();
 	const invalid = Boolean(error);
 	const sized = SIZES[size];
+	// The label stays on one line, cut short only if a very large text size leaves no room: at rest
+	// between the adornments, and once floated (drawn at 75%) across the whole top edge.
+	const labelRoom = {
+		"--label-room": `calc(100% - ${startAdornment ? sized.adornedInset : sized.inset} - ${endAdornment ? sized.adornedInset : sized.inset})`,
+		"--label-room-floated": `calc((100% - 2 * ${sized.inset}) / 0.75)`,
+	} as CSSProperties;
 	return (
 		<div>
 			<div className="group relative">
@@ -100,8 +114,10 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
 				<FieldOutline label={label} invalid={invalid} notch="input" size={size} />
 				<label
 					htmlFor={id}
+					style={labelRoom}
 					className={cn(
 						"pointer-events-none absolute top-1/2 -translate-y-1/2 origin-[0]",
+						"whitespace-nowrap truncate max-w-(--label-room) peer-focus:max-w-(--label-room-floated) peer-[:not(:placeholder-shown)]:max-w-(--label-room-floated)",
 						"text-muted-foreground transition-all duration-150",
 						sized.label,
 						startAdornment && sized.labelStart,

@@ -22,8 +22,9 @@ import {
 	SYNC_LAST_SYNCED_KEY,
 	type VaultSyncPort,
 } from "@core/sync";
-import { admissionStore, WaitingListSchema } from "@core/sync/admission-store";
+import { admissionStore, WaitingListSchema, type WaitingResult } from "@core/sync/admission-store";
 import { blobArrived } from "@core/sync/blob-arrivals";
+import { withSyncGroupLock } from "@core/sync/group-lock";
 import { syncKeyFor } from "@core/sync/sync-keys";
 import { withVaultWriteLock } from "@core/vault/write-lock";
 import { encodeVaultBlob, type VaultBlob } from "@core/vault-format";
@@ -36,9 +37,11 @@ import {
 	ApplyRemoteMsgSchema,
 	ApplyRosterMsgSchema,
 	BlobStatusMsgSchema,
+	IsDeclinedMsgSchema,
 	PushWaitingMsgSchema,
 	RosterSignEntryMsgSchema,
 	type RosterSyncMsg,
+	SaveHearingsMsgSchema,
 	type SyncEventMsg,
 	SyncVaultMsgSchema,
 } from "../sync/messages";
@@ -595,27 +598,57 @@ export async function syncLocalRoster(vaultId: string): Promise<string> {
 export const vaultAdmission = (vaultId: string) =>
 	admissionStore(extensionStorage, (k) => syncKeyFor(k, vaultId));
 
-/** New devices a vault's session could not let in yet: keep them, and nudge the popup. */
-export async function syncPushWaiting(vaultId: string, waitingJson: string): Promise<void> {
-	await vaultAdmission(vaultId).addWaiting(WaitingListSchema.parse(JSON.parse(waitingJson)));
+/** New devices a vault's session could not let in yet: keep them, nudge the popup, and say which
+ * were kept. */
+export async function syncPushWaiting(
+	vaultId: string,
+	waitingJson: string,
+): Promise<WaitingResult> {
+	const added = WaitingListSchema.parse(JSON.parse(waitingJson));
+	const kept = await withSyncGroupLock(() => vaultAdmission(vaultId).addWaiting(added));
 	api.runtime
 		.sendMessage({ type: "SYNC_EVENT", payload: { kind: "roster" } satisfies SyncEventMsg })
 		.catch(() => {});
+	return kept;
 }
+
+/** What a sync session heard, kept only while its vault is still the one syncing: after a lock, a
+ * vault switch or Disconnect it keeps nothing. */
+export async function sessionPushWaiting(
+	vaultId: string,
+	waitingJson: string,
+): Promise<WaitingResult> {
+	if (!(await pinnedCtx(vaultId))) return { kept: [], full: [] };
+	return syncPushWaiting(vaultId, waitingJson);
+}
+
+/** Whether the user declined, in this vault, the device with this key. */
+export const syncIsDeclined = (vaultId: string, publicKey: string): Promise<boolean> =>
+	vaultAdmission(vaultId).isDeclined(publicKey);
+
+/** When each device this vault heard out may be heard again, and keeping that. */
+export const syncLoadHearings = (vaultId: string): Promise<unknown> =>
+	vaultAdmission(vaultId).hearingLog.load();
+export const syncSaveHearings = (vaultId: string, log: unknown): Promise<void> =>
+	vaultAdmission(vaultId).hearingLog.save(log);
 
 /** A peer's roster arrived: merge revocations/additions, persist, and nudge the popup. */
 export async function syncApplyRoster(vaultId: string, rosterJson: string): Promise<void> {
 	const ctx = await pinnedCtx(vaultId);
 	if (!ctx) return;
-	const group = await getStoredGroup(ctx);
-	if (!group) return;
-	await storeGroup(
-		{
-			groupKey: group.groupKey,
-			roster: mergeRemoteRoster(group.roster, decodeRoster(rosterJson)),
-		},
-		ctx,
-	);
+	const wrote = await withSyncGroupLock(async () => {
+		const group = await getStoredGroup(ctx);
+		if (!group) return false;
+		await storeGroup(
+			{
+				groupKey: group.groupKey,
+				roster: mergeRemoteRoster(group.roster, decodeRoster(rosterJson)),
+			},
+			ctx,
+		);
+		return true;
+	});
+	if (!wrote) return;
 	api.runtime
 		.sendMessage({ type: "SYNC_EVENT", payload: { kind: "roster" } satisfies SyncEventMsg })
 		.catch(() => {});
@@ -661,7 +694,28 @@ on(
 	"SYNC_PUSH_WAITING",
 	extensionOnly(async (message) => {
 		const { vaultId, waitingJson } = PushWaitingMsgSchema.parse(message.payload);
-		await syncPushWaiting(vaultId, waitingJson);
+		return { ok: true, data: await sessionPushWaiting(vaultId, waitingJson) };
+	}),
+);
+on(
+	"SYNC_IS_DECLINED",
+	extensionOnly(async (message) => {
+		const { vaultId, publicKey } = IsDeclinedMsgSchema.parse(message.payload);
+		return { ok: true, data: await syncIsDeclined(vaultId, publicKey) };
+	}),
+);
+on(
+	"SYNC_LOAD_HEARINGS",
+	extensionOnly(async (message) => ({
+		ok: true,
+		data: await syncLoadHearings(SyncVaultMsgSchema.parse(message.payload).vaultId),
+	})),
+);
+on(
+	"SYNC_SAVE_HEARINGS",
+	extensionOnly(async (message) => {
+		const { vaultId, log } = SaveHearingsMsgSchema.parse(message.payload);
+		await syncSaveHearings(vaultId, log);
 		return { ok: true };
 	}),
 );
@@ -681,7 +735,10 @@ setInProcessSyncBridge({
 	fetchLocalRoster: syncLocalRoster,
 	pushRemoteRoster: syncApplyRoster,
 	fetchAdmission: (vaultId) => vaultAdmission(vaultId).state(),
-	pushWaiting: syncPushWaiting,
+	pushWaiting: sessionPushWaiting,
+	isDeclined: syncIsDeclined,
+	loadHearings: syncLoadHearings,
+	saveHearings: syncSaveHearings,
 	blobArrived,
 	linkSend: sendSyncFrame,
 	linkBlobSend: sendBlobFrame,

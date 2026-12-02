@@ -25,8 +25,16 @@ export function shortStamp(at: number, now: number): string {
 /** Status lines name a device by the first 8 characters of its sync key. */
 const KEY_CHARS = 8;
 
-/** A device's key as the log and the device list show it. */
+/** A device's key as the log shows it. */
 export const shortKey = (publicKey: string): string => publicKey.slice(0, KEY_CHARS);
+
+/** How much of a key the device list shows: 96 bits, too many to make another key that matches
+ * them, where the log's 48 can be. */
+const FINGERPRINT_CHARS = 16;
+
+/** A device's key as the device list shows it, in fours: "Tt9K q2Zx V7mW bN4c". */
+export const fingerprint = (publicKey: string): string =>
+	publicKey.slice(0, FINGERPRINT_CHARS).replace(/(.{4})(?=.)/g, "$1 ");
 
 const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 

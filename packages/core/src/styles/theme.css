@@ -3,6 +3,117 @@
    in lockstep. Only the app-chrome base layer below is extension-specific. */
 @import "@vault/theme/theme.css";
 
+/* Text size (docs/display-accessibility.md). DisplayProvider sets `--text-scale` on <html>, and
+   the root font size follows it, so all rem text grows. Spacing, radii and borders stay in px, so
+   the layout reflows around bigger text instead of zooming. Not in @vault/theme: the website keeps
+   rem spacing and the browser's own zoom. */
+:root {
+  --text-scale: 1;
+  /* Headings grow at 60% of the body's rate (iOS grows its titles about half as fast), floored so
+     a heading never ends up smaller than the text under it. */
+  --heading-scale: calc((1 + (var(--text-scale) - 1) * 0.6) / var(--text-scale));
+  /* Icons, and the tiles that hold them, grow at half the body's rate. */
+  --icon-scale: calc(1 + (var(--text-scale) - 1) * 0.5);
+}
+
+@theme {
+  --spacing: 4px;
+  --radius-xs: 2px;
+  --radius-lg: 8px;
+  --radius-2xl: 16px;
+  --radius-3xl: 24px;
+  --text-2xs: 0.625rem;
+  --text-xl: max(calc(1.25rem * var(--heading-scale)), 1.1rem);
+  --text-2xl: max(calc(1.5rem * var(--heading-scale)), 1.2rem);
+  --text-3xl: max(calc(1.875rem * var(--heading-scale)), 1.35rem);
+  --text-4xl: max(calc(2.25rem * var(--heading-scale)), 1.5rem);
+}
+
+/* Above the default text size (applyTextScale sets the attribute). */
+@custom-variant text-large (&:where([data-text-large] *));
+
+/* Above the default size nothing is cut off with an ellipsis: an entry whose name is cut to
+   "Royal Ba…" can't be told from the next one. Text that has to stay on one line (a floating
+   label) says so with whitespace-nowrap. */
+@layer utilities {
+  [data-text-large] .truncate:not(.whitespace-nowrap) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Increase contrast (DisplayProvider sets the attribute from Settings, the OS or the browser).
+   Muted text, borders and focus move toward the foreground: muted text is 8:1 on the page in
+   either theme, and borders and field edges clear 3:1 against it. */
+[data-contrast-more] {
+  --muted-foreground: oklch(38% 0 0);
+  --border: oklch(55% 0 0);
+  --input-border: oklch(40% 0 0);
+  --switch-background: oklch(60% 0 0);
+  --ring: oklch(20.5% 0 0);
+}
+.dark[data-contrast-more] {
+  --muted-foreground: oklch(86% 0 0);
+  --border: oklch(62% 0 0);
+  --input-border: oklch(76% 0 0);
+  --switch-background: oklch(55% 0 0);
+  --ring: oklch(97% 0 0);
+}
+
+/* Bold Text (iOS) and the font weight setting (Android): every weight one step heavier. */
+html[data-bold-text] {
+  --font-weight-normal: 600;
+  --font-weight-medium: 700;
+  --font-weight-semibold: 700;
+  --font-weight-bold: 800;
+}
+
+/* Increase contrast and Reduce Transparency: solid surfaces where there is translucency, blur or
+   a gradient, so text sits on one known colour. */
+@layer utilities {
+  :is([data-contrast-more], [data-reduce-transparency]) [class*="backdrop-blur"] {
+    backdrop-filter: none;
+  }
+  :is([data-contrast-more], [data-reduce-transparency]) [class*="bg-card/"] {
+    background-color: var(--card);
+  }
+  :is([data-contrast-more], [data-reduce-transparency]) [class*="bg-background/"] {
+    background-color: var(--background);
+  }
+  :is([data-contrast-more], [data-reduce-transparency])
+    :is([class*="bg-gradient-to-"], [class*="bg-linear-to-"]) {
+    background-image: none;
+  }
+  [data-contrast-more] a[href] {
+    text-decoration-line: underline;
+  }
+}
+
+/* Reduce Motion: animations and transitions end as they start. Every webview maps the OS setting
+   to the query, but Android's only as it starts, so display.ts also marks the page when the OS
+   reports it. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+html[data-reduce-motion] :is(*, ::before, ::after) {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* A box sized to hold an icon (an avatar tile, a badge) grows with the icons, not the text. */
+@utility icon-sized {
+  --spacing: calc(4px * var(--icon-scale));
+}
+
 @layer base {
   * {
     @apply border-border outline-ring;
@@ -13,8 +124,14 @@
     outline-offset: 2px;
   }
 
+  [data-contrast-more] :focus-visible {
+    outline-width: 3px;
+  }
+
   body {
     @apply bg-background text-foreground;
+    /* From the token, so Bold Text reaches plain text too. */
+    font-weight: var(--font-weight-normal);
   }
 
   /**
@@ -23,7 +140,14 @@
    */
 
   html {
-    font-size: var(--font-size);
+    font-size: calc(var(--font-size) * var(--text-scale));
+  }
+
+  /* Every icon's size utilities (w-4, size-5, ...) read --spacing, so this one rule grows them
+     all at the icon rate. An icon never gives up its width to text beside it that wraps. */
+  svg.lucide {
+    --spacing: calc(4px * var(--icon-scale));
+    flex-shrink: 0;
   }
 
   h1 {

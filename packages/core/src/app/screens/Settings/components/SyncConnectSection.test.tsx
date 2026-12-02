@@ -20,8 +20,11 @@ const h = vi.hoisted(() => ({
 	verifyMasterPassword: vi.fn(),
 	setMeta: vi.fn(async () => {}),
 	removeMeta: vi.fn(async () => {}),
-	confirmSyncPassword: vi.fn(async (_p: string) => false),
-	removeWaitingDevice: vi.fn(async (_id: string) => {}),
+	confirmSyncPassword: vi.fn(
+		async (_p: string): Promise<"wrong" | "ready" | "behind" | "unsupported"> => "wrong",
+	),
+	removeWaitingDevice: vi.fn(async (_seen: unknown) => true),
+	letInWaitingDevice: vi.fn(async (_seen: unknown) => true),
 }));
 vi.mock("../../../../hooks/useVault", () => ({
 	useVault: () => ({ hasPasswordSlot: h.hasPasswordSlot }),
@@ -31,6 +34,7 @@ vi.mock("../../../../hooks/useVault", () => ({
 		verifyMasterPassword: h.verifyMasterPassword,
 		confirmSyncPassword: h.confirmSyncPassword,
 		removeWaitingDevice: h.removeWaitingDevice,
+		letInWaitingDevice: h.letInWaitingDevice,
 	}),
 }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => h.navigate }));
@@ -51,6 +55,9 @@ afterEach(() => {
 	h.navigate.mockClear();
 	h.setMeta.mockClear();
 	h.removeMeta.mockClear();
+	h.letInWaitingDevice.mockClear();
+	h.removeWaitingDevice.mockClear();
+	h.confirmSyncPassword.mockClear();
 });
 
 beforeAll(() => {
@@ -524,7 +531,23 @@ describe("what each device needs", () => {
 		});
 		await screen.findByText("Tablet is waiting to sync with this device");
 		fireEvent.click(screen.getByRole("button", { name: "Remove Tablet" }));
-		await waitFor(() => expect(h.removeWaitingDevice).toHaveBeenCalledWith(tablet.id));
+		// What the user saw, so a device that changed under it is refused rather than removed.
+		await waitFor(() =>
+			expect(h.removeWaitingDevice).toHaveBeenCalledWith({ entry: tablet, introduced: false }),
+		);
+	});
+
+	it("says so when the device to remove changed before the tap", async () => {
+		h.removeWaitingDevice.mockResolvedValueOnce(false);
+		mount({
+			group: group(),
+			meta: { ...keyed, "sync.introduced": { devices: introduced("K"), declined: [] } },
+		});
+		fireEvent.click(await screen.findByRole("button", { name: "Remove A device" }));
+		await waitFor(() =>
+			expect(h.removeWaitingDevice).toHaveBeenCalledWith({ entry: tablet, introduced: true }),
+		);
+		await screen.findByText("Couldn't remove it. It changed: look again.");
 	});
 
 	it("names a device that is waiting", async () => {
@@ -548,9 +571,27 @@ describe("what each device needs", () => {
 			group: group(),
 			meta: { ...keyed, "sync.waiting": [{ entry: tablet, records: [], at: Date.now() }] },
 		});
-		await screen.findByText(
-			"Added by an older version of Bramble. Update that device, then enter your master password on it.",
-		);
+		// A device a member named with no record: whoever added it was an older version, or it's a
+		// current one whose master password wasn't typed since it updated. Either way the fix is there.
+		await screen.findByText("Open Bramble on that device and enter your master password there.");
+		expect(screen.queryByText(/older version/)).toBeNull();
+	});
+
+	it("stays up when a device's added date is past any a date can be", async () => {
+		const far = { ...tablet, addedAt: 9e15 };
+		const introducedFar = [{ entry: far, records: [], at: Date.now(), introduced: true }];
+		mount({
+			group: {
+				groupKey: "k",
+				roster: { devices: [laptop, { ...phone, addedAt: 9e15 }], revoked: [] },
+			},
+			meta: { ...keyed, "sync.introduced": { devices: introducedFar, declined: [] } },
+		});
+		expect(await screen.findByText("pk-p hone")).toBeTruthy();
+		expect(screen.getByRole("button", { name: "Remove Phone" })).toBeTruthy();
+		expect(screen.getByRole("button", { name: "Disconnect" })).toBeTruthy();
+		// Dropped on the way in, as a member's roster drops it.
+		expect(screen.queryByText(/Tablet is waiting/)).toBeNull();
 	});
 
 	it("says when this device's password is old", async () => {
@@ -582,7 +623,13 @@ describe("what each device needs", () => {
 		fireEvent.click(await screen.findByRole("button", { name: "Confirm disconnect" }));
 		await vi.waitFor(() =>
 			expect(h.removeMeta.mock.calls.map((c) => (c as unknown[])[0])).toEqual(
-				expect.arrayContaining(["sync.group", "sync.admission", "sync.waiting"]),
+				expect.arrayContaining([
+					"sync.group",
+					"sync.admission",
+					"sync.waiting",
+					"sync.introduced",
+					"sync.hearings",
+				]),
 			),
 		);
 	});
@@ -591,5 +638,163 @@ describe("what each device needs", () => {
 		mount({ group: group(), meta: { "sync.waiting": [{ entry: phone, records: [], at: 1 }] } });
 		await screen.findByText("Laptop");
 		expect(screen.queryByText("Phone is waiting to sync with this device")).toBeNull();
+	});
+
+	const introduced = (key: string) => [
+		{ entry: tablet, records: [admit(key, tablet)], at: Date.now(), introduced: true },
+	];
+
+	it("lets in a device that introduced itself, with a tap, once this device has a key", async () => {
+		mount({ group: group(), meta: { ...keyed, "sync.waiting": introduced("K") } });
+		await screen.findByText("Let it in if it's yours.");
+		fireEvent.click(screen.getByRole("button", { name: "Let A device in" }));
+		// The device the user saw: one that changed under it is refused.
+		await waitFor(() => expect(h.letInWaitingDevice).toHaveBeenCalledWith(tablet));
+		expect(h.confirmSyncPassword).not.toHaveBeenCalled();
+	});
+
+	it("asks for the master password first on a device with no key", async () => {
+		h.confirmSyncPassword.mockResolvedValueOnce("ready");
+		mount({ group: group(), meta: { "sync.waiting": introduced("K") } });
+		fireEvent.click(await screen.findByRole("button", { name: "Let A device in" }));
+		expect(h.letInWaitingDevice).not.toHaveBeenCalled();
+		fireEvent.change(screen.getByLabelText("Master password"), { target: { value: "master" } });
+		fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+		await waitFor(() => expect(h.letInWaitingDevice).toHaveBeenCalledWith(tablet));
+		expect(h.confirmSyncPassword).toHaveBeenCalledWith("master");
+	});
+
+	it("offers a way in for a device a member named with a record this device trusts", async () => {
+		const named = [{ entry: tablet, records: [admit("K", tablet)], at: Date.now() }];
+		mount({ group: group(), meta: { ...keyed, "sync.waiting": named } });
+		await screen.findByText("Tablet is waiting to sync with this device");
+		fireEvent.click(screen.getByRole("button", { name: "Let Tablet in" }));
+		await waitFor(() => expect(h.letInWaitingDevice).toHaveBeenCalledWith(tablet));
+		// Its own word only: that line is for a device that introduced itself.
+		expect(screen.queryByText("Let it in if it's yours.")).toBeNull();
+	});
+
+	it("offers no Let in for a device a member named on another password", async () => {
+		const named = [{ entry: tablet, records: [admit("J", tablet)], at: Date.now() }];
+		mount({ group: group(), meta: { ...keyed, "sync.waiting": named } });
+		await screen.findByText(
+			"Added from a device using a different master password. Make the passwords match.",
+		);
+		expect(screen.queryByRole("button", { name: "Let Tablet in" })).toBeNull();
+	});
+
+	it("shows a device that can't show it was added by its key alone, with what to do, and no way in", async () => {
+		const bare = [
+			{ entry: { ...tablet, label: "Your bank" }, records: [], at: Date.now(), introduced: true },
+		];
+		mount({
+			group: group(),
+			meta: { ...keyed, "sync.introduced": { devices: bare, declined: [] } },
+		});
+		await screen.findByText("A device is trying to sync with this one.");
+		expect(
+			screen.getByText("Open Bramble on your other devices and enter your master password there."),
+		).toBeTruthy();
+		expect(screen.queryByText(/Your bank/)).toBeNull();
+		expect(screen.getByText("pk-t able t")).toBeTruthy();
+		expect(screen.queryByText(/^pk-t able t · added/)).toBeNull();
+		expect(screen.queryByRole("button", { name: /Let .* in/ })).toBeNull();
+		cleanup();
+		// Records under a key this device doesn't trust are no better.
+		mount({ group: group(), meta: { ...keyed, "sync.waiting": introduced("J") } });
+		await screen.findByText("A device is trying to sync with this one.");
+		expect(screen.queryByText(/different master password/)).toBeNull();
+	});
+
+	it("turns away a device that can't show it was added, here alone", async () => {
+		// The review's proof: eight such rows, from knocks under keys made up for them, offered nothing.
+		const bare = [{ entry: tablet, records: [], at: Date.now(), introduced: true }];
+		mount({
+			group: group(),
+			meta: { ...keyed, "sync.introduced": { devices: bare, declined: [] } },
+		});
+		await screen.findByText("A device is trying to sync with this one.");
+		fireEvent.click(screen.getByRole("button", { name: "Remove A device" }));
+		await waitFor(() =>
+			expect(h.removeWaitingDevice).toHaveBeenCalledWith({ entry: tablet, introduced: true }),
+		);
+		cleanup();
+		// And one whose records are under a key this device doesn't trust.
+		h.removeWaitingDevice.mockResolvedValueOnce(false);
+		mount({ group: group(), meta: { ...keyed, "sync.waiting": introduced("J") } });
+		await screen.findByText("A device is trying to sync with this one.");
+		fireEvent.click(screen.getByRole("button", { name: "Remove A device" }));
+		await screen.findByText("Couldn't remove it. It changed: look again.");
+	});
+
+	it("shows a waiting device's key and when it was added, as a member's roster gave them", async () => {
+		const named = [{ entry: tablet, records: [], at: Date.now() }];
+		mount({ group: group(), meta: { ...keyed, "sync.waiting": named } });
+		await screen.findByText("Tablet is waiting to sync with this device");
+		expect(screen.getAllByText(/^pk-t able t · added /)).toHaveLength(1);
+	});
+
+	it("shows nothing a device that introduced itself says of itself but its key", async () => {
+		const own = [{ ...introduced("K")[0], entry: { ...tablet, label: "Your bank's phone" } }];
+		mount({
+			group: group(),
+			meta: { ...keyed, "sync.introduced": { devices: own, declined: [] } },
+		});
+		await screen.findByText("A device is waiting to sync with this device");
+		expect(screen.queryByText(/Your bank/)).toBeNull();
+		expect(screen.getByText("pk-t able t")).toBeTruthy();
+		expect(screen.queryByText(/^pk-t able t · added/)).toBeNull();
+	});
+
+	it("shows sixteen characters of each key, in fours, so another device's can't be made to match", async () => {
+		const key = "Tt9Kq2ZxV7mWbN4cR8sLpY3dF6gH1jA5eU0oQiXwSzE=";
+		const me = { ...laptop, publicKey: key };
+		mount({
+			group: { groupKey: "k", roster: { devices: [me, phone], revoked: [] } },
+			syncDevicePublicKey: async () => key,
+		});
+		expect(await screen.findByText(/^Tt9K q2Zx V7mW bN4c · added /)).toBeTruthy();
+	});
+
+	it("reads devices that introduced themselves from their own place", async () => {
+		const own = { devices: introduced("K"), declined: [] };
+		mount({ group: group(), meta: { ...keyed, "sync.introduced": own } });
+		await screen.findByText("Let it in if it's yours.");
+	});
+
+	it("says so when a device can't be let in", async () => {
+		h.letInWaitingDevice.mockResolvedValueOnce(false);
+		mount({ group: group(), meta: { ...keyed, "sync.waiting": introduced("K") } });
+		fireEvent.click(await screen.findByRole("button", { name: "Let A device in" }));
+		await screen.findByText("Couldn't let it in.");
+		cleanup();
+		h.letInWaitingDevice.mockRejectedValueOnce(new Error("disk full"));
+		mount({ group: group(), meta: { ...keyed, "sync.waiting": introduced("K") } });
+		fireEvent.click(await screen.findByRole("button", { name: "Let A device in" }));
+		await screen.findByText("Couldn't let it in.");
+	});
+
+	it("says so when letting it in fails after the password box has closed", async () => {
+		h.confirmSyncPassword.mockResolvedValueOnce("ready");
+		h.letInWaitingDevice.mockRejectedValueOnce(new Error("disk full"));
+		mount({ group: group(), meta: { "sync.waiting": introduced("K") } });
+		fireEvent.click(await screen.findByRole("button", { name: "Let A device in" }));
+		fireEvent.change(screen.getByLabelText("Master password"), { target: { value: "master" } });
+		fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+		await screen.findByText("Couldn't let it in.");
+		expect(screen.queryByLabelText("Master password")).toBeNull();
+	});
+
+	it("says so when this device can't check new devices, or the check fails", async () => {
+		h.confirmSyncPassword.mockResolvedValueOnce("unsupported");
+		mount({ group: group() });
+		fireEvent.click(await screen.findByRole("button", { name: "Enter master password" }));
+		fireEvent.change(screen.getByLabelText("Master password"), { target: { value: "master" } });
+		fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+		await screen.findByText("This device can't check new devices.");
+		h.confirmSyncPassword.mockRejectedValueOnce(new Error("argon2 failed"));
+		fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+		await screen.findByText("Something went wrong. Please try again.");
+		expect(screen.getByLabelText("Master password")).toBeTruthy();
 	});
 });

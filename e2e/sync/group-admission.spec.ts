@@ -1,6 +1,6 @@
 import { rmSync } from "node:fs";
 import type { Page } from "@playwright/test";
-import { launchExtensionContext } from "../extension/fixtures";
+import { launchExtensionContext, olderExtension } from "../extension/fixtures";
 import { popupUrl } from "../extension/helpers";
 import {
 	createVault,
@@ -136,9 +136,9 @@ test("a device added after a password change is confirmed on one still on the ol
 // Unwritten: needs an older extension build (BRAMBLE_OLD_EXTENSION). Marked fixme, not skipped, so it
 // can't pass with no assertions; mixed-versions.spec.ts covers pairing against an older build.
 test("a released extension and the current app pair and sync both ways", async ({ mobile }) => {
-	const oldBuild = process.env.BRAMBLE_OLD_EXTENSION;
-	test.skip(!oldBuild, "needs BRAMBLE_OLD_EXTENSION, a released extension build");
-	const older = await launchExtensionContext(undefined, oldBuild);
+	const old = olderExtension();
+	test.skip(!old.path, old.why);
+	const older = await launchExtensionContext(undefined, old.path ?? undefined);
 	try {
 		const page = await older.context.newPage();
 		await page.goto(`chrome-extension://${older.extensionId}/options.html`);

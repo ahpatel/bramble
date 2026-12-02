@@ -34,6 +34,7 @@ import {
 import type { VaultSyncPort } from "@core/sync/apply-remote";
 import { blobArrived } from "@core/sync/blob-arrivals";
 import { answerBlobStatus } from "@core/sync/blob-status";
+import { withSyncGroupLock } from "@core/sync/group-lock";
 import { mayEnroll, mergeRosters } from "@core/sync/roster";
 import { syncKeyFor, vaultSyncGroups } from "@core/sync/sync-keys";
 import {
@@ -362,10 +363,13 @@ async function addJoiner(vaultId: string, entryJson: string): Promise<void> {
 		const added = joinerRoster(entryJson);
 		if (!added) throw new Error("not a device introduction");
 		const key = syncKeyFor(GROUP_KEY, vaultId);
-		const group = await mobileStorage.getMeta<GroupConfig>(key);
-		if (!group || !added.devices.every((d) => mayEnroll(group.roster, d))) return;
-		await mobileStorage.setMeta(key, { ...group, roster: mergeRosters(group.roster, added) });
-		emit({ kind: "roster" });
+		const wrote = await withSyncGroupLock(async () => {
+			const group = await mobileStorage.getMeta<GroupConfig>(key);
+			if (!group || !added.devices.every((d) => mayEnroll(group.roster, d))) return false;
+			await mobileStorage.setMeta(key, { ...group, roster: mergeRosters(group.roster, added) });
+			return true;
+		});
+		if (wrote) emit({ kind: "roster" });
 	} catch (e) {
 		report(`sync: could not add the new device to the roster (${(e as Error).message})`);
 	}
@@ -533,19 +537,28 @@ async function startRoster(): Promise<void> {
 		report,
 		fetchLocalRoster,
 		pushRemoteRoster: async (rosterJson) => {
-			const g = await mobileStorage.getMeta<GroupConfig>(groupMetaKey);
-			if (!g) return;
-			await mobileStorage.setMeta(groupMetaKey, {
-				...g,
-				roster: mergeRemoteRoster(g.roster, decodeRoster(rosterJson)),
+			const wrote = await withSyncGroupLock(async () => {
+				const g = await mobileStorage.getMeta<GroupConfig>(groupMetaKey);
+				if (!g) return false;
+				await mobileStorage.setMeta(groupMetaKey, {
+					...g,
+					roster: mergeRemoteRoster(g.roster, decodeRoster(rosterJson)),
+				});
+				return true;
 			});
-			emit({ kind: "roster" });
+			if (wrote) emit({ kind: "roster" });
 		},
 		fetchAdmission: () => admission.state(),
 		pushWaiting: async (json) => {
-			await admission.addWaiting(WaitingListSchema.parse(JSON.parse(json)));
+			// Heard by a session since torn down or retargeted: keep nothing it heard.
+			if (gen !== sessionGen) return { kept: [], full: [] };
+			const added = WaitingListSchema.parse(JSON.parse(json));
+			const kept = await withSyncGroupLock(() => admission.addWaiting(added));
 			emit({ kind: "roster" });
+			return kept;
 		},
+		isDeclined: (publicKey) => admission.isDeclined(publicKey),
+		hearingLog: admission.hearingLog,
 		fetchLocalPayload: async () => encodeEntriesPayload(await blobStore.readEntriesPayload()),
 		pushRemotePayload: async (json) => {
 			// Queue behind any merge already running: applyRemotePayload is a read-modify-write of
@@ -690,13 +703,16 @@ export function mailboxVaultDeps(vaultId: string): {
 			waitingSigKeys(liveWaiting(await admission.waiting(), await readRoster())),
 		// Merged again into what is stored now, as P2P's roster push does.
 		async writeRoster(roster) {
-			const group = await mobileStorage.getMeta<GroupConfig>(groupMetaKey);
-			if (!group) return;
-			await mobileStorage.setMeta(groupMetaKey, {
-				...group,
-				roster: mergeRemoteRoster(group.roster, roster),
+			const wrote = await withSyncGroupLock(async () => {
+				const group = await mobileStorage.getMeta<GroupConfig>(groupMetaKey);
+				if (!group) return false;
+				await mobileStorage.setMeta(groupMetaKey, {
+					...group,
+					roster: mergeRemoteRoster(group.roster, roster),
+				});
+				return true;
 			});
-			emit({ kind: "roster" });
+			if (wrote) emit({ kind: "roster" });
 		},
 		async verifyRoster(rosterJson, keepWaiting) {
 			const local = await readRoster();
@@ -706,7 +722,8 @@ export function mailboxVaultDeps(vaultId: string): {
 				local,
 			);
 			if (keepWaiting && judged && judged.waiting.length > 0) {
-				await admission.addWaiting(judged.waiting);
+				const waiting = judged.waiting;
+				await withSyncGroupLock(() => admission.addWaiting(waiting));
 				emit({ kind: "roster" });
 			}
 			return judged?.roster ?? null;

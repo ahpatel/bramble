@@ -83,8 +83,8 @@ msgstr "{0, plural, one {Não incluído no backup: # anexo ainda não está nest
 msgid "{0, plural, one {This backup has # attachment, which Bramble can't store on this device yet. Keep the backup file, which still has it.} other {This backup has # attachments, which Bramble can't store on this device yet. Keep the backup file, which still has them.}}"
 msgstr "{0, plural, one {Este backup tem # anexo, que o Bramble ainda não pode armazenar neste dispositivo. Mantenha o arquivo de backup, que ainda o contém.} other {Este backup tem # anexos, que o Bramble ainda não pode armazenar neste dispositivo. Mantenha o arquivo de backup, que ainda os contém.}}"
 
-#. placeholder {0}: shortKey(d.publicKey)
-#. placeholder {1}: addedOn(d.addedAt)
+#. placeholder {0}: fingerprint(publicKey)
+#. placeholder {1}: formatDate(addedAt)
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "{0} · added {1}"
 msgstr "{0} · adicionado em {1}"
@@ -443,6 +443,10 @@ msgstr "Um dispositivo tem o anexo. Tentando novamente em instantes."
 msgid "A device is online but can't connect to this one."
 msgstr "Um dispositivo está online, mas não consegue se conectar a este dispositivo."
 
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "A device is trying to sync with this one."
+msgstr "Um dispositivo está tentando sincronizar com este."
+
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
 msgid "A one-time backup code that unlocks your vault if you're locked out."
 msgstr "Um código de backup único que desbloqueia seu cofre caso você seja bloqueado."
@@ -617,8 +621,8 @@ msgid "Added {added}"
 msgstr "Adicionado {added}"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Added by an older version of Bramble. Update that device, then enter your master password on it."
-msgstr "Adicionado por uma versão mais antiga do Bramble. Atualize esse dispositivo e insira sua senha mestre nele."
+#~ msgid "Added by an older version of Bramble. Update that device, then enter your master password on it."
+#~ msgstr "Adicionado por uma versão mais antiga do Bramble. Atualize esse dispositivo e insira sua senha mestre nele."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Added from a device using a different master password. Make the passwords match."
@@ -1612,6 +1616,10 @@ msgstr "Continuar"
 msgid "Continue in a window"
 msgstr "Continuar em uma janela"
 
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "Contrast"
+msgstr "Contraste"
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Controls which URLs this entry will offer credentials for."
 msgstr "Controla para quais URLs este item oferecerá credenciais."
@@ -1725,6 +1733,10 @@ msgstr "Não foi possível verificar vazamentos"
 msgid "Couldn't export the backup: {0}"
 msgstr "Não foi possível exportar o backup: {0}"
 
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Couldn't let it in."
+msgstr "Não foi possível permitir a entrada."
+
 #: packages/core/src/app/screens/Import/components/KdbxUnlock.tsx
 msgid "Couldn't open this database."
 msgstr "Não foi possível abrir este banco de dados."
@@ -1745,6 +1757,10 @@ msgstr "Não foi possível ler essa transferência."
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 msgid "Couldn't read this file."
 msgstr "Não foi possível ler este arquivo."
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Couldn't remove it. It changed: look again."
+msgstr "Não foi possível removê-lo. Ele mudou: verifique novamente."
 
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 msgid "Couldn't restore this backup."
@@ -1886,6 +1902,7 @@ msgstr "Diariamente"
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Dark"
 msgstr "Escuro"
+
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Default password manager"
@@ -2227,6 +2244,10 @@ msgstr "Insira seu código de emergência para desbloquear. Em versões antigas,
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Enter your master password so this device can check which devices may sync with it."
 msgstr "Insira sua senha mestre para que este dispositivo possa verificar quais dispositivos podem sincronizar com ele."
+
+#: packages/core/src/app/components/WaitingDeviceCard.tsx
+msgid "Enter your master password so your other devices can sync with this one."
+msgstr "Digite sua senha mestra para que seus outros dispositivos possam sincronizar com este."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Enter your master password to authorize the new device. This proves the request came from you, not just a device that was already unlocked."
@@ -2727,6 +2748,10 @@ msgstr "Senha mestra incorreta para este backup."
 #~ msgid "Incorrect recovery code"
 #~ msgstr "Código de recuperação incorreto"
 
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "Increase contrast"
+msgstr "Aumentar contraste"
+
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Interrupted: Bramble was closed before this backup was confirmed. It will run again next time you open Bramble."
 msgstr "Interrompido: o Bramble foi fechado antes de este backup ser confirmado. O backup será executado novamente na próxima vez que você abrir o Bramble."
@@ -2981,9 +3006,22 @@ msgstr "Omitido {0} em {1}: não é um nome de host"
 msgid "Length"
 msgstr "Comprimento"
 
+#. placeholder {0}: label || "device"
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Let {0} in"
+msgstr "Deixar {0} entrar"
+
 #: packages/core/src/app/components/SshAgentRequests.tsx
 msgid "Let {server} use your SSH keys?"
 msgstr "Permitir que {server} use suas chaves SSH?"
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Let in"
+msgstr "Deixar entrar"
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Let it in if it's yours."
+msgstr "Deixe-o entrar se for seu."
 
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Light"
@@ -3119,6 +3157,10 @@ msgstr "Deseja tornar o Bramble seu gerenciador de senhas padrão?"
 #: packages/core/src/app/components/DefaultManagerCard.tsx
 msgid "Make default"
 msgstr "Definir como padrão"
+
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "Make text larger or smaller than your system's"
+msgstr "Tornar o texto maior ou menor que o do sistema"
 
 #: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
@@ -3495,6 +3537,10 @@ msgstr "Oferta para salvar logins"
 msgid "Older version on the other device? Compare this instead:"
 msgstr "Versão mais antiga no outro dispositivo? Compare esta em vez disso:"
 
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "On"
+msgstr "Ativado"
+
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "One-click sign-in for {name} is coming in a future update. For now, pick a provider under \"Bring your own storage\"."
 msgstr "O login com um clique para {name} estará disponível em uma atualização futura. Por enquanto, escolha um provedor em \"Traga seu próprio armazenamento\"."
@@ -3554,6 +3600,10 @@ msgstr "Abra um backup .bramble criptografado e torne-o o cofre neste dispositiv
 msgid "Open attachment"
 msgstr "Abrir anexo"
 
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Open Bramble on that device and enter your master password there."
+msgstr "Abra o Bramble naquele dispositivo e digite sua senha mestra lá."
+
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #~ msgid "Open Bramble on this computer, go to Settings and choose Connect a browser, then enter the code it shows."
 #~ msgstr "Abra o Bramble neste computador, acesse as Configurações e escolha Conectar um navegador; em seguida, insira o código que ele exibe."
@@ -3569,6 +3619,10 @@ msgstr "Abra o Bramble neste computador, vá para Configurações e escolha Cone
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Open Bramble on your other device and scan the code, or paste it there."
 msgstr "Abra o Bramble no seu outro dispositivo e escaneie o código ou cole-o lá."
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Open Bramble on your other devices and enter your master password there."
+msgstr "Abra o Bramble em seus outros dispositivos e digite sua senha mestra lá."
 
 #: packages/core/src/app/screens/Import/components/KdbxUnlock.tsx
 msgid "Open database"
@@ -4180,6 +4234,10 @@ msgstr "Restaurando…"
 msgid "Reused"
 msgstr "Reutilizada"
 
+#: packages/core/src/app/components/WaitingDeviceCard.tsx
+msgid "Review"
+msgstr "Revisar"
+
 #. placeholder {0}: provider.label
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Review what we found in your {0} export"
@@ -4639,6 +4697,10 @@ msgstr "Faça login e o Bramble armazena backups criptografados em sua própria 
 msgid "Sites you've muted"
 msgstr "Sites silenciados"
 
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "Size"
+msgstr "Tamanho"
+
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 #~ msgid "Skip your password on this device with {name}."
 #~ msgstr "Pular sua senha neste dispositivo com {name}."
@@ -4667,6 +4729,7 @@ msgstr "Algo deu errado"
 msgid "Something went wrong after linking."
 msgstr "Algo deu errado após a vinculação."
 
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #: packages/core/src/hooks/useCryptoErrorMessage.tsx
 msgid "Something went wrong. Please try again."
 msgstr "Algo deu errado. Tente novamente."
@@ -4767,6 +4830,10 @@ msgstr "Força"
 msgid "Strong"
 msgstr "Forte"
 
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "Stronger text and borders, and no see-through panels"
+msgstr "Texto e bordas mais fortes e painéis sem transparência"
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Subdomain match"
 msgstr "Correspondência de subdomínio"
@@ -4829,6 +4896,18 @@ msgstr "Sincronizado pela caixa de correio {0}"
 msgid "System"
 msgstr "Sistema"
 
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "System ({systemPercent})"
+msgstr "Sistema ({systemPercent})"
+
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "System (off)"
+msgstr "Sistema (desativado)"
+
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "System (on)"
+msgstr "Sistema (ativado)"
+
 #: packages/core/src/app/bulk-actions/tags.tsx
 msgid "Tag"
 msgstr "Tag"
@@ -4890,6 +4969,10 @@ msgstr "Telefone"
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #~ msgid "Test"
 #~ msgstr "Testar"
+
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "Text size"
+msgstr "Tamanho do texto"
 
 #: packages/core/src/app/screens/Settings/components/BrowserUnlockKeysSection.tsx
 #~ msgid "That browser asks for its master password next time."
@@ -5281,6 +5364,10 @@ msgstr "Este dispositivo"
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
 msgid "This device can't add devices right now: your other devices no longer recognize it. Disconnect, then join again with a code from another device."
 msgstr "Este dispositivo não pode adicionar dispositivos agora: seus outros dispositivos não o reconhecem mais. Desconecte e entre novamente com um código de outro dispositivo."
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "This device can't check new devices."
+msgstr "Este dispositivo não pode verificar novos dispositivos."
 
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 msgid "This device doesn't trust the mailbox's certificate"

@@ -11,7 +11,7 @@ import { usePlatform } from "../../context/PlatformContext";
 import { usePrefs } from "../../hooks/usePrefs";
 import { isLogin, useVault } from "../../hooks/useVault";
 import { useVaultRegistry } from "../../hooks/useVaultRegistry";
-import { waitingName } from "../../sync/admission-store";
+import { shownName } from "../../sync/admission-store";
 import { passwordGroups } from "../../vault/password-reuse";
 import { allTags } from "../../vault/tags";
 import { useToast } from "../components/ui/toast";
@@ -19,6 +19,7 @@ import { VaultListCard } from "../components/VaultListCard";
 import { useAppUpdate } from "../hooks/useAppUpdate";
 import { useCardSlot } from "../hooks/useCardSlot";
 import { useDefaultPasswordManager } from "../hooks/useDefaultPasswordManager";
+import { useTextLarge } from "../hooks/useDisplay";
 import { useDuplicateEntry } from "../hooks/useDuplicateEntry";
 import { useListAttach } from "../hooks/useListAttach";
 import { useMailboxExpiry } from "../hooks/useMailboxExpiry";
@@ -49,6 +50,8 @@ export function VaultHomeRoute() {
 	const { activeId } = useVaultRegistry();
 	const scrollEntry = useElementScrollRestoration({ id: VAULT_LIST_SCROLL_ID });
 	const { prefs, loaded: prefsLoaded, update } = usePrefs();
+	const textLarge = useTextLarge();
+	const statsCollapsed = prefs.statsCollapsed ?? textLarge;
 	// Per-field `??` (not spread): a `.catch`ed param can be present-but-undefined.
 	const raw = useSearch({ from: "/_app/vault" });
 	const search = useMemo<VaultSearch>(
@@ -72,8 +75,17 @@ export function VaultHomeRoute() {
 			raw.samePassword,
 		],
 	);
-	const { entries, files, conflicts, ready, isLocked, lockedAway, deleteEntry, touchEntry } =
-		useVault();
+	const {
+		entries,
+		files,
+		conflicts,
+		ready,
+		isLocked,
+		lockedAway,
+		deleteEntry,
+		touchEntry,
+		hasPasswordSlot,
+	} = useVault();
 	// Read when the list unmounts: true only if leaving the app locked it, the one lock whose
 	// unlock comes back here.
 	const locking = useRef(false);
@@ -117,7 +129,9 @@ export function VaultHomeRoute() {
 	const whatsNew = useWhatsNew();
 	const slot = useCardSlot();
 	const mailboxExpiry = useMailboxExpiry();
-	const waitingDevice = useWaitingDevice();
+	const waiting = useWaitingDevice();
+	// Asking for a master password the vault doesn't have would lead nowhere.
+	const waitingDevice = waiting && "self" in waiting && !hasPasswordSlot ? null : waiting;
 	// After the update, What's new (which may still be loading: undefined) and the mailbox's paid
 	// time, on an open no card has been closed in.
 	const supportAsk = useSupportAsk(
@@ -228,8 +242,8 @@ export function VaultHomeRoute() {
 			onUseEntry={onUseEntry}
 			onFillEntry={onFillEntry}
 			tags={tags}
-			statsCollapsed={prefs.statsCollapsed}
-			onToggleStats={() => void update("statsCollapsed", !prefs.statsCollapsed)}
+			statsCollapsed={statsCollapsed}
+			onToggleStats={() => void update("statsCollapsed", !statsCollapsed)}
 			initialScrollOffset={
 				lockedAt && lockedAt.vault === activeId && lockedAt.href === href
 					? lockedAt.offset
@@ -254,9 +268,14 @@ export function VaultHomeRoute() {
 							: null,
 						waitingDevice: waitingDevice
 							? {
-									label: waitingName(waitingDevice.entry.label) || t`A device`,
-									onEnterPassword: () =>
-										void navigate({ to: "/settings", search: { tab: "sync" } }),
+									...("self" in waitingDevice
+										? { self: true, label: "", keyed: false }
+										: {
+												label: shownName(waitingDevice.device) || t`A device`,
+												keyed: waitingDevice.keyed,
+											}),
+									// Let in happens in Settings, beside its key and the date it was added.
+									onOpen: () => void navigate({ to: "/settings", search: { tab: "sync" } }),
 									// Closed for this open only: it comes back while the device still waits.
 									onClose: () => {},
 								}

@@ -9,6 +9,7 @@ import { armFilePickGrace } from "../auto-lock";
 import { consumePendingAssociations as drainPendingAssociations } from "../autofill-pending-assoc";
 import { peekPendingLogins, removePendingLogins } from "../autofill-pending-logins";
 import { consumePendingPasskeys as drainPendingPasskeys } from "../autofill-pending-passkeys";
+import { onDisplaySettings, shareTextSize } from "../display-settings";
 import { pendingNativeCalls } from "../native-calls";
 import { scanQr } from "../qr-scanner";
 import { screenCapture } from "../screen-capture";
@@ -99,6 +100,8 @@ export const mobileShell: ShellAdapter = {
 	notifyFilePickerOpening: armFilePickGrace,
 	pendingNativeCalls,
 	screenCapture,
+	onDisplaySettings,
+	shareTextSize,
 	// Capacitor's default follows the OS scheme, not Settings > Appearance. Dark = light icons.
 	setSystemBarsDark(dark) {
 		void SystemBars.setStyle({

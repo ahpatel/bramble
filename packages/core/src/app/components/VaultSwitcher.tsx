@@ -26,10 +26,16 @@ export function VaultSwitcher({ className }: { className?: string }) {
 			size="none"
 			align="left"
 			ariaLabel={t`${label}, switch vault`}
-			className={`min-w-0 gap-1 px-1.5 py-1 rounded-md text-sm text-foreground/70 hover:text-foreground ${className ?? ""}`}
+			className={`min-w-0 max-w-full gap-1 px-1.5 py-1 rounded-md text-sm text-foreground/70 hover:text-foreground ${className ?? ""}`}
+			// At the default size the header gives up the vault's name before its buttons, and the menu
+			// shows it in full. Above it the name wraps, with a row to itself if need be (AppLayout).
+			rootClassName="min-w-0"
 			panelClassName="min-w-52"
 			label={
-				<span data-testid="active-vault-label" className="min-w-0 max-w-[11rem] truncate">
+				<span
+					data-testid="active-vault-label"
+					className="min-w-0 max-w-[11rem] truncate text-large:max-w-none"
+				>
 					{label}
 				</span>
 			}

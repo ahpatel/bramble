@@ -11,7 +11,7 @@ import { AdmissionStateSchema } from "@core/sync/admission";
 import { handleHostMessage, type SyncBridge, setSyncBridge } from "./offscreen-core";
 import { api } from "./platform-api";
 import { isExtensionSender } from "./sender";
-import type { ApplyRemoteMsg } from "./sync/messages";
+import { type ApplyRemoteMsg, WaitingResultSchema } from "./sync/messages";
 
 // Local read + merge + write happen in the background (it has chrome.storage); the
 // offscreen document round-trips to it.
@@ -41,10 +41,12 @@ const chromeBridge: SyncBridge = {
 		});
 		if (!r?.ok) throw new Error(r?.error ?? "roster merge failed");
 	},
+	// A read that failed isn't "no key yet": with no key a hearing keeps every record a stranger
+	// sends, to check once the password is typed. It throws, so the hearing keeps nothing.
 	fetchAdmission: async (vaultId) => {
 		const r = await api.runtime.sendMessage({ type: "SYNC_ADMISSION_STATE", payload: { vaultId } });
-		const parsed = AdmissionStateSchema.safeParse(r?.ok ? r.data : null);
-		return parsed.success ? parsed.data : null;
+		if (!r?.ok) throw new Error(r?.error ?? "admission state unavailable");
+		return r.data === null ? null : AdmissionStateSchema.parse(r.data);
 	},
 	pushWaiting: async (vaultId, waitingJson) => {
 		const r = await api.runtime.sendMessage({
@@ -52,6 +54,22 @@ const chromeBridge: SyncBridge = {
 			payload: { vaultId, waitingJson },
 		});
 		if (!r?.ok) throw new Error(r?.error ?? "keeping waiting devices failed");
+		const kept = WaitingResultSchema.safeParse(r.data);
+		return kept.success ? kept.data : undefined;
+	},
+	isDeclined: async (vaultId, publicKey) => {
+		const r = await api.runtime.sendMessage({
+			type: "SYNC_IS_DECLINED",
+			payload: { vaultId, publicKey },
+		});
+		return r?.ok === true && r.data === true;
+	},
+	loadHearings: async (vaultId) => {
+		const r = await api.runtime.sendMessage({ type: "SYNC_LOAD_HEARINGS", payload: { vaultId } });
+		return r?.ok === true ? r.data : undefined;
+	},
+	saveHearings: async (vaultId, log) => {
+		await api.runtime.sendMessage({ type: "SYNC_SAVE_HEARINGS", payload: { vaultId, log } });
 	},
 	blobArrived: () => {
 		void api.runtime.sendMessage({ type: "BLOB_ARRIVED" }).catch(() => {});

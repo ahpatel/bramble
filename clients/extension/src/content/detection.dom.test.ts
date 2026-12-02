@@ -111,6 +111,25 @@ describe("detectLoginFields — skips noise", () => {
 		expect(detectLoginFields().username).toBeNull();
 	});
 
+	// Etsy's signup asks for the email, then a first name, then the password. Taking the box
+	// nearest the password made the first name the username: the email box got no picker (so no
+	// alias row), and the saved login carried the name.
+	it.each([
+		["its attributes", `<input type="text" name="first_name" />`],
+		["its autocomplete token", `<input type="text" name="f2" autocomplete="given-name" />`],
+		["its label alone", `<label for="f2">First name</label><input type="text" id="f2" />`],
+	])("steps over a first-name box between the email and the password, named by %s", (_, name) => {
+		loadHTML(`
+			<form>
+				<input type="email" name="email" />
+				${name}
+				<input type="password" name="password" autocomplete="new-password" />
+				<button type="submit">Register</button>
+			</form>
+		`);
+		expect(detectLoginFields().username?.getAttribute("name")).toBe("email");
+	});
+
 	it("ignores readonly and disabled inputs", () => {
 		loadHTML(`
 			<form>

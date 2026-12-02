@@ -308,7 +308,7 @@ export function TagsEditor({ suggestions }: TagsEditorProps) {
 				<label
 					htmlFor={inputId}
 					className={cn(
-						"pointer-events-none absolute left-3 top-0 -translate-y-1/2 text-[0.66rem]",
+						"pointer-events-none absolute left-3 top-0 -translate-y-1/2 text-[0.66rem] whitespace-nowrap truncate max-w-[calc(100%_-_24px)]",
 						"text-muted-foreground group-focus-within:text-primary",
 					)}
 				>

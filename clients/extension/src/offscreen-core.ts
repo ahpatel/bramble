@@ -4,11 +4,9 @@
 // by offscreen.ts) or, on Firefox where there is no chrome.offscreen, in the
 // background event page (driven by offscreen-client.ts). Touches no DOM and loads no
 // WASM at import time so a background service worker can import it safely; the WASM
+
 // module loads lazily on the first crypto op.
 
-// Import from the specific adapter modules, not the @core/index barrel: the barrel
-// re-exports the React UI (App/OptionsApp) which pulls in Lingui macros that vitest
-// does not compile, and would also bloat the background bundle.
 import type {
 	CryptoAdapter,
 	EncryptedPayload,
@@ -19,6 +17,10 @@ import type {
 } from "@core/adapters/crypto";
 import { buildCryptoAdapter } from "@core/adapters/crypto-wasm";
 import { type AdmissionState, AdmissionStateSchema } from "@core/sync/admission";
+// Import from the specific adapter modules, not the @core/index barrel: the barrel
+// re-exports the React UI (App/OptionsApp) which pulls in Lingui macros that vitest
+// does not compile, and would also bloat the background bundle.
+import type { WaitingResult } from "@core/sync/admission-store";
 import { decodeEntriesPayload } from "@core/sync/entries-payload";
 import {
 	decodeRoster,
@@ -123,8 +125,13 @@ export interface SyncBridge {
 	pushRemoteRoster: (vaultId: string, rosterJson: string) => Promise<void>;
 	/** The vault's group admission state, null when this device has no key yet. */
 	fetchAdmission?: (vaultId: string) => Promise<AdmissionState | null>;
-	/** New devices the vault's session could not let in yet (JSON `WaitingDevice[]`). */
-	pushWaiting?: (vaultId: string, waitingJson: string) => Promise<void>;
+	/** New devices the vault's session could not let in yet (JSON `WaitingDevice[]`): which it kept. */
+	pushWaiting?: (vaultId: string, waitingJson: string) => Promise<WaitingResult | undefined>;
+	/** Whether the user declined, in the vault, the device with this key. */
+	isDeclined?: (vaultId: string, publicKey: string) => Promise<boolean>;
+	/** When each device the vault heard out may be heard again, and keeping that. */
+	loadHearings?: (vaultId: string) => Promise<unknown>;
+	saveHearings?: (vaultId: string, log: unknown) => Promise<void>;
 	/** An attachment arrived from a peer: a backup that was waiting for it can run now. */
 	blobArrived?: () => void;
 	/** Frames to the desktop app over the native link, which the background owns. Bridged rather
@@ -260,8 +267,13 @@ async function startSyncSessions(opts: RosterSyncMsg, bridge: SyncBridge): Promi
 		fetchLocalRoster: () => bridge.fetchLocalRoster(opts.vaultId),
 		pushRemoteRoster: (json: string) => bridge.pushRemoteRoster(opts.vaultId, json),
 		fetchAdmission: async () => (await bridge.fetchAdmission?.(opts.vaultId)) ?? null,
-		pushWaiting: async (json: string) => {
-			await bridge.pushWaiting?.(opts.vaultId, json);
+		isDeclined: async (publicKey: string) =>
+			(await bridge.isDeclined?.(opts.vaultId, publicKey)) ?? false,
+		pushWaiting: (json: string) =>
+			bridge.pushWaiting?.(opts.vaultId, json) ?? Promise.resolve(undefined),
+		hearingLog: {
+			load: () => bridge.loadHearings?.(opts.vaultId) ?? Promise.resolve(undefined),
+			save: (log: unknown) => bridge.saveHearings?.(opts.vaultId, log) ?? Promise.resolve(),
 		},
 	};
 	// The desktop app on this machine syncs over the link only, never the relay.

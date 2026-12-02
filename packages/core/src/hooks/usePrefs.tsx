@@ -163,7 +163,7 @@ const DEFAULT_COPY_TOTP_ON_FILL = false;
 export const DEFAULT_PASSKEY_PROVIDER = false;
 export const DEFAULT_PASSKEY_CONFIRM_ONCE = false;
 export const DEFAULT_LOCK_ON_SCREEN_LOCK = true;
-const DEFAULT_STATS_COLLAPSED = false;
+const DEFAULT_STATS_COLLAPSED = null;
 const DEFAULT_AUTOSTART_PROMPT_DISMISSED = false;
 const DEFAULT_DEFAULT_MANAGER_PROMPT_DISMISSED = false;
 // On, like the desktop's: a fix that reaches nobody fixes nothing.
@@ -202,8 +202,9 @@ export interface Prefs {
 	passkeyConfirmOncePerUnlock: boolean;
 	// Extension: also lock when the OS screen locks, regardless of the timeout.
 	lockOnScreenLock: boolean;
-	// Home: collapse the Total / At Risk / Strong stats row.
-	statsCollapsed: boolean;
+	// Home: collapse the Total / At Risk / Strong stats row. Null until chosen, when it is
+	// collapsed above the default text size, where the cards fill a phone's first screen.
+	statsCollapsed: boolean | null;
 	// Home: the vault list's sort order.
 	vaultSort: SortKey;
 	// Desktop: the backup section's "start at login" suggestion has been declined.

@@ -73,6 +73,21 @@ interface CornerSavedInfo {
 	hostname: string;
 }
 
+/** What the OS's accessibility settings ask of the app. See docs/display-accessibility.md. */
+export interface DisplaySettings {
+	/** The OS text size against its default size (iOS Large, Android and Windows 100%) as 1. */
+	textScale: number;
+	/** iOS Bold Text, Android's font weight adjustment. */
+	boldText?: boolean;
+	/** Increase Contrast, where the webview doesn't map it to `prefers-contrast: more`. */
+	increaseContrast?: boolean;
+	/** Reduce Transparency, where the webview doesn't map it to `prefers-reduced-transparency`. */
+	reduceTransparency?: boolean;
+	/** Reduce Motion, where the webview maps it to `prefers-reduced-motion` only as it starts
+	 * (Android's Remove animations). */
+	reduceMotion?: boolean;
+}
+
 /** The native side of "Block screenshots". It reads the stored pref itself at launch. */
 export interface ScreenCaptureControl {
 	/** False where the native mechanism is missing on this device, which hides the setting. */
@@ -137,6 +152,18 @@ export interface ShellAdapter {
 	 * desktop).
 	 */
 	setSystemBarsDark?(dark: boolean): void;
+	/**
+	 * The OS display settings the webview doesn't pass on by itself: reported once on subscribe and
+	 * again on every change. Absent where there are none to report (macOS, the extension, which
+	 * reads the browser's font size instead). Returns an unsubscribe.
+	 */
+	onDisplaySettings?(callback: (settings: DisplaySettings) => void): () => void;
+	/**
+	 * Hand Settings' Text size to what Bramble draws outside its own pages: the AutoFill sheets, the
+	 * Android unlock screen, the extension's picker and save card. A step, or null for System,
+	 * where they follow the OS or the browser themselves.
+	 */
+	shareTextSize?(step: number | null): void;
 	/**
 	 * Subscribe to foreground-active transitions, reporting the current state immediately.
 	 * "Active" is the OS's own notion (iOS didBecomeActive, Android onResume), which is later

@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { memoryBlobStore, sameBytes, sha256Hex } from "../../test/memory-blob-store";
-import { peerPipe, rosterOf, sourceFor, testBlobSession } from "../../test/transport-fakes";
+import {
+	identityWasm,
+	peerPipe,
+	rosterOf,
+	sourceFor,
+	testBlobSession,
+} from "../../test/transport-fakes";
 import type { BlobStore } from "../../vault/blob-store";
 import {
 	type BlobSyncOptions,
@@ -84,6 +90,29 @@ describe("blob sync", () => {
 
 	// A peer holding the wrong bytes under a hash (corrupt, or hostile) can cost a retry. It can
 	// never cost the vault a wrong file, because nothing is stored until it hashes to its name.
+	it("drops each peer's Noise session when the peer goes", async () => {
+		// The crypto host keeps 1024 sessions at most, the oldest going first: one never dropped would
+		// in time push out a live peer's.
+		const link = peerPipe();
+		const closed: number[] = [];
+		const wasm = {
+			...identityWasm(),
+			handshake_close: (sid: number) => {
+				closed.push(sid);
+			},
+		};
+		const connected: string[] = [];
+		const a = await start("aaaa", link.a, memoryBlobStore().store, [], {
+			wasm,
+			report: (line) => connected.push(line),
+		});
+		const b = await start("bbbb", link.b, memoryBlobStore().store, []);
+		await vi.waitFor(() => expect(connected).toContain("file peer bbbb connected"));
+		a.stop();
+		expect(closed).toEqual([1]);
+		b.stop();
+	});
+
 	it("refuses a file whose bytes do not hash to its name", async () => {
 		const file = await sealedFile(5000, 11);
 		const backend = memoryBlobStore();

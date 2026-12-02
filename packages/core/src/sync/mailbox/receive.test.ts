@@ -168,6 +168,7 @@ describe("answers to a gap", () => {
 			revoked: [],
 		};
 		Object.assign(s.ctx.vault, {
+			readLocal: async () => ({ entries: { entries: [], tombstones: [] }, roster }),
 			previewRoster: async () => roster,
 			apply: async () => ({ setAside: false, refused: [] }),
 		});

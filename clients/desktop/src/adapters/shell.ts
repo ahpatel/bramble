@@ -2,7 +2,7 @@
 // that dismisses, a current tab, a pop-out); a desktop window has none of that, so those
 // members are absent or inert exactly as they are on mobile. See docs/desktop-port.md.
 
-import type { OptionsScreen, ShellAdapter } from "@core/adapters/shell";
+import type { DisplaySettings, OptionsScreen, ShellAdapter } from "@core/adapters/shell";
 import { desktopDeviceLabel } from "@core/util/device-label";
 import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
@@ -146,6 +146,29 @@ export const desktopShell: ShellAdapter = {
 		setBlocked: (blocked: boolean) => invoke<void>("screen_capture_set", { blocked }),
 		pause: (ms: number) => invoke<number>("screen_capture_pause", { ms }),
 		pausedUntil: () => invoke<number>("screen_capture_paused_until"),
+	},
+
+	// The Windows and GNOME text size (src-tauri/src/display.rs); 1 on macOS, which has none.
+	onDisplaySettings: (callback) => {
+		let live = true;
+		invoke<DisplaySettings>("display_settings").then(
+			(settings) => {
+				if (live) callback(settings);
+			},
+			() => {},
+		);
+		const stop = listen<DisplaySettings>("display-settings", (e) => {
+			if (live) callback(e.payload);
+		});
+		return () => {
+			live = false;
+			void stop.then((off) => off());
+		};
+	},
+
+	// For the macOS AutoFill sheet, which draws itself (src-tauri/src/display.rs).
+	shareTextSize: (step) => {
+		invoke("display_share_text_size", { scale: step }).catch(() => {});
 	},
 
 	// The panel asking this window to open an entry. One window, so this is a route change

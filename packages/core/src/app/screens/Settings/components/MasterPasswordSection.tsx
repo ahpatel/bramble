@@ -353,7 +353,7 @@ export function MasterPasswordSection() {
 			<Modal open={confirmingDisable} onClose={() => setConfirmingDisable(false)}>
 				<div className="p-6 space-y-4">
 					<div className="flex items-start gap-3">
-						<div className="inline-flex items-center justify-center w-10 h-10 rounded-lg bg-destructive/15 shrink-0">
+						<div className="icon-sized inline-flex items-center justify-center w-10 h-10 rounded-lg bg-destructive/15 shrink-0">
 							<AlertTriangle className="w-5 h-5 text-destructive" />
 						</div>
 						<div>

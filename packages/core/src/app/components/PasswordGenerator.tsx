@@ -120,7 +120,7 @@ export function PasswordGenerator({
 				</div>
 			</div>
 
-			<div className="flex gap-0.5 rounded-lg border border-border p-0.5">
+			<div className="flex gap-0.5 rounded-lg border border-border p-0.5 text-large:flex-wrap">
 				{modes.map((m) => (
 					<Button
 						key={m.mode}
@@ -129,7 +129,7 @@ export function PasswordGenerator({
 						onClick={() => set("mode", m.mode)}
 						aria-pressed={settings.mode === m.mode}
 						className={cn(
-							"flex-1 px-2 py-1.5 text-xs rounded-md border-transparent",
+							"flex-1 text-large:flex-auto px-2 py-1.5 text-xs rounded-md border-transparent",
 							settings.mode === m.mode
 								? "bg-primary text-primary-foreground hover:bg-primary"
 								: "text-muted-foreground",
@@ -234,7 +234,7 @@ export function PasswordGenerator({
 			)}
 
 			{onUse && (
-				<div className="flex items-center justify-end gap-2 pt-1">
+				<div className="flex flex-wrap items-center justify-end gap-2 pt-1 text-large:*:grow">
 					{onCancel && (
 						<Button variant="secondary" size="sm" onClick={onCancel}>
 							<Trans>Cancel</Trans>

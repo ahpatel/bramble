@@ -7,6 +7,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { aliasConfiguredHintKeyFor } from "../../aliases/config";
 import { backupTargetsKeyFor } from "../../backup/config";
 import { type Platform, PlatformProvider } from "../../context/PlatformContext";
+import { withSyncGroupLock } from "../../sync/group-lock";
 import { syncKeyFor } from "../../sync/sync-keys";
 import { sha256Hex } from "../../util/hash";
 import { useDesktopLink } from "./useDesktopLink";
@@ -1407,7 +1408,48 @@ describe("a pairing, start to end", () => {
 		await act(async () => {
 			await result.current.accept("pw", { choice: "separate" });
 		});
-		expect(h.steps.slice(0, 2)).toEqual([`leave:${key}`, "join"]);
+		// Its place in the old group goes with it: its admission, the devices it had waiting, and
+		// when it would hear them again. A later join must not find them under that vault.
+		const left = [
+			"sync.group",
+			"sync.admission",
+			"sync.waiting",
+			"sync.introduced",
+			"sync.hearings",
+		];
+		expect(h.steps.slice(0, left.length + 1)).toEqual([
+			...left.map((k) => `leave:${syncKeyFor(k, "v1")}`),
+			"join",
+		]);
+	});
+
+	it("leaves the old group under the group lock, so no write lands half way", async () => {
+		reset();
+		h.vaults = [{ id: "v1", label: "", createdAt: 1 }];
+		h.meta.set(syncKeyFor("sync.group", "v1"), { groupKey: "GROUP" });
+		h.summary = { name: "Home", empty: false, entries: 380, removedKeys: ["me"] };
+		const result = await linkedFrom("settings");
+		let release = () => {};
+		const held = withSyncGroupLock(
+			() =>
+				new Promise<void>((resolve) => {
+					release = resolve;
+				}),
+		);
+		let accepting: Promise<unknown> | undefined;
+		act(() => {
+			accepting = result.current.accept("pw", { choice: "separate" });
+		});
+		await act(async () => {
+			await new Promise((r) => setTimeout(r, 20));
+		});
+		expect(h.steps.some((step) => step.startsWith("leave:"))).toBe(false);
+		release();
+		await act(async () => {
+			await held;
+			await accepting;
+		});
+		expect(h.steps).toContain(`leave:${syncKeyFor("sync.group", "v1")}`);
 	});
 
 	it("still shares the vault when the removed key is another device's", async () => {

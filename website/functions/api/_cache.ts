@@ -1,5 +1,5 @@
-// Upstream answers (GitHub's releases, Apple's listing), refreshed hourly and kept so a failed
-// refresh serves the last good copy.
+// Upstream answers (GitHub's releases and check runs, Apple's listing), refreshed hourly unless a
+// caller asks for sooner, and kept so a failed refresh serves the last good copy.
 //
 // Two layers, because the Cache API is per Cloudflare location: a location that had never served
 // the route, and whose one upstream call failed, had nothing to fall back on and answered 503.
@@ -19,13 +19,13 @@ const FRESH_MS = 60 * 60 * 1000;
 /** How long a location keeps its own copy, as the fallback of last resort. */
 const STALE_SECONDS = 30 * 24 * 60 * 60;
 
-const isFresh = (e: Entry<unknown> | null): boolean => !!e && Date.now() - e.stored < FRESH_MS;
-
 export async function edgeCached<T>(
 	env: CacheEnv,
 	key: string,
 	load: () => Promise<T>,
+	freshMs = FRESH_MS,
 ): Promise<T | null> {
+	const isFresh = (e: Entry<unknown> | null): boolean => !!e && Date.now() - e.stored < freshMs;
 	const cache = (caches as any).default as Cache;
 	const request = new Request(`https://bramble.sh/__cache/${key}`);
 	const hit = await cache.match(request);

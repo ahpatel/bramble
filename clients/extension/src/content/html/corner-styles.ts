@@ -17,7 +17,7 @@ export const cornerStyles = html`
 					0 0 0 1px rgba(0, 0, 0, 0.3);
 				font-family:
 					-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-				font-size: 13px;
+				font-size: calc(13px * var(--tp-text-scale, 1));
 				color: #fff;
 				text-align: left;
 				letter-spacing: normal;
@@ -27,7 +27,9 @@ export const cornerStyles = html`
 				margin: 0;
 				padding: 20px;
 				box-sizing: border-box;
-				width: 360px;
+				/* Wider for larger text (--tp-text-scale, content/text-scale.ts), short of the window. */
+				width: calc(360px * min(var(--tp-text-scale, 1), 1.6));
+				max-width: calc(100vw - 24px);
 			}
 			.tp-head {
 				display: flex;
@@ -112,7 +114,7 @@ export const cornerStyles = html`
 				display: flex;
 				align-items: center;
 				justify-content: center;
-				font-size: 12px;
+				font-size: calc(12px * var(--tp-text-scale, 1));
 				font-weight: 600;
 				letter-spacing: 0.3px;
 				color: #fff;
@@ -123,14 +125,14 @@ export const cornerStyles = html`
 				min-width: 0;
 			}
 			.tp-choice-primary {
-				font-size: 13px;
+				font-size: calc(13px * var(--tp-text-scale, 1));
 				font-weight: 500;
 				white-space: nowrap;
 				overflow: hidden;
 				text-overflow: ellipsis;
 			}
 			.tp-choice-sub {
-				font-size: 12px;
+				font-size: calc(12px * var(--tp-text-scale, 1));
 				color: rgba(235, 235, 245, 0.7);
 				margin-top: 1px;
 				white-space: nowrap;
@@ -139,17 +141,17 @@ export const cornerStyles = html`
 			}
 			.tp-title {
 				font-weight: 600;
-				font-size: 16px;
+				font-size: calc(16px * var(--tp-text-scale, 1));
 				line-height: 1.3;
 			}
 			.tp-host {
 				color: rgba(235, 235, 245, 0.7);
-				font-size: 12px;
+				font-size: calc(12px * var(--tp-text-scale, 1));
 				margin-top: 4px;
 			}
 			.tp-note {
 				color: rgba(235, 235, 245, 0.75);
-				font-size: 13px;
+				font-size: calc(13px * var(--tp-text-scale, 1));
 				line-height: 1.45;
 				margin: 2px 0 6px;
 			}
@@ -158,7 +160,7 @@ export const cornerStyles = html`
 				border: 0;
 				color: rgba(235, 235, 245, 0.7);
 				cursor: pointer;
-				font-size: 18px;
+				font-size: calc(18px * var(--tp-text-scale, 1));
 				line-height: 1;
 				padding: 2px 6px;
 				border-radius: 6px;
@@ -174,7 +176,7 @@ export const cornerStyles = html`
 				margin-bottom: 14px;
 			}
 			.tp-label {
-				font-size: 11px;
+				font-size: calc(11px * var(--tp-text-scale, 1));
 				color: rgba(235, 235, 245, 0.7);
 				text-transform: uppercase;
 				letter-spacing: 0.5px;
@@ -187,7 +189,7 @@ export const cornerStyles = html`
 				color: #fff;
 				padding: 10px 12px;
 				font: inherit;
-				font-size: 13px;
+				font-size: calc(13px * var(--tp-text-scale, 1));
 				outline: none;
 				width: 100%;
 				box-sizing: border-box;
@@ -219,7 +221,7 @@ export const cornerStyles = html`
 				border: 0;
 				color: rgba(235, 235, 245, 0.7);
 				cursor: pointer;
-				font-size: 11px;
+				font-size: calc(11px * var(--tp-text-scale, 1));
 				padding: 6px 8px;
 				border-radius: 6px;
 			}
@@ -251,11 +253,11 @@ export const cornerStyles = html`
 			}
 			.tp-candidate .tp-cand-name {
 				font-weight: 600;
-				font-size: 13px;
+				font-size: calc(13px * var(--tp-text-scale, 1));
 			}
 			.tp-candidate .tp-cand-user {
 				color: rgba(235, 235, 245, 0.7);
-				font-size: 12px;
+				font-size: calc(12px * var(--tp-text-scale, 1));
 				margin-top: 2px;
 			}
 			.tp-actions {
@@ -272,7 +274,7 @@ export const cornerStyles = html`
 				border-radius: 8px;
 				padding: 10px 16px;
 				font: inherit;
-				font-size: 13px;
+				font-size: calc(13px * var(--tp-text-scale, 1));
 				font-weight: 500;
 				cursor: pointer;
 				transition:
@@ -303,7 +305,7 @@ export const cornerStyles = html`
 				border: 1px solid transparent;
 				color: rgba(235, 235, 245, 0.7);
 				cursor: pointer;
-				font-size: 18px;
+				font-size: calc(18px * var(--tp-text-scale, 1));
 				padding: 6px 10px;
 				border-radius: 8px;
 				line-height: 1;
@@ -331,7 +333,7 @@ export const cornerStyles = html`
 				border: 0;
 				padding: 9px 12px;
 				font: inherit;
-				font-size: 13px;
+				font-size: calc(13px * var(--tp-text-scale, 1));
 				cursor: pointer;
 				border-radius: 6px;
 				width: 100%;

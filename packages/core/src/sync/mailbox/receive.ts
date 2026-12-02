@@ -154,7 +154,12 @@ async function receive(
 		if (activeSigKeys(roster).includes(msg.sender)) state.toAnswer[msg.sender] = m.of;
 		return "ack";
 	}
-	if (!activeSigKeys(await ctx.vault.previewRoster(m.roster)).includes(msg.sender)) {
+	// Only a member's roster lets a device in without the user's tap: a sender's own record, in
+	// what it sent, doesn't.
+	const { roster } = await ctx.vault.readLocal();
+	if (!ctx.vault.current()) return "stop";
+	const member = activeSigKeys(roster).includes(msg.sender);
+	if (!member || !activeSigKeys(await ctx.vault.previewRoster(m.roster)).includes(msg.sender)) {
 		noteRefused(state, msg.sender);
 		return refuse(ctx, state, msg, body, "revoked_sender", false);
 	}

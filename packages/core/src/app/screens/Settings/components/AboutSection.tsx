@@ -42,7 +42,7 @@ export function AboutSection() {
 
 	return (
 		<Section icon={<Info className="w-4 h-4 text-primary" />} title={t`About`}>
-			<div className="flex items-center justify-between text-sm">
+			<div className="flex flex-wrap items-center justify-between gap-x-4 text-sm">
 				<span className="text-muted-foreground">
 					<Trans>Version</Trans>
 				</span>
@@ -57,7 +57,7 @@ export function AboutSection() {
 					{shell.version}
 				</Button>
 			</div>
-			<div className="flex items-center justify-between text-sm">
+			<div className="flex flex-wrap items-center justify-between gap-x-4 text-sm">
 				<span className="text-muted-foreground">
 					<Trans>Source code</Trans>
 				</span>
@@ -68,7 +68,7 @@ export function AboutSection() {
 				</span>
 			</div>
 			{reviewUrl && (
-				<div className="flex items-center justify-between text-sm">
+				<div className="flex flex-wrap items-center justify-between gap-x-4 text-sm">
 					<span className="text-muted-foreground">
 						<Trans>Rate Bramble</Trans>
 					</span>

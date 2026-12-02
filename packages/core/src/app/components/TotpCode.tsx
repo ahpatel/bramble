@@ -80,7 +80,7 @@ function CountdownRing({ remaining, period }: { remaining: number; period: numbe
 				/>
 			</svg>
 			<span
-				className={`absolute text-[10px] tabular-nums ${
+				className={`absolute text-2xs tabular-nums ${
 					low ? "text-destructive" : "text-muted-foreground"
 				}`}
 			>

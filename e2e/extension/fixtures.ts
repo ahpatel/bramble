@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,6 +12,64 @@ const EXTENSION_PATH = path.resolve(
 	"../../clients/extension",
 	process.env.EXTENSION_DIR ?? "dist-chromium",
 );
+
+/** "1.44.0" before "1.45.0": released versions compared part by part. */
+function versionBefore(a: string, b: string): boolean {
+	const x = a.split(".").map(Number);
+	const y = b.split(".").map(Number);
+	for (let i = 0; i < Math.max(x.length, y.length); i++) {
+		if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) < (y[i] ?? 0);
+	}
+	return false;
+}
+
+const keyed = new Map<string, string>();
+
+/** A build whose manifest lacks the dev `key` (a release zip, unpacked) gets it in a copy, so it loads
+ * under this build's id and relaunching a profile on either is an update in place. */
+function withDevKey(build: string): string {
+	const manifest = JSON.parse(readFileSync(path.join(build, "manifest.json"), "utf8"));
+	if (manifest.key !== undefined) return build;
+	const cached = keyed.get(build);
+	if (cached && existsSync(cached)) return cached;
+	const source = path.resolve(dir, "../../packages/manifests/chromium/manifest.json");
+	const copy = mkdtempSync(path.join(tmpdir(), "bramble-old-build-"));
+	cpSync(build, copy, { recursive: true });
+	manifest.key = JSON.parse(readFileSync(source, "utf8")).key;
+	writeFileSync(path.join(copy, "manifest.json"), JSON.stringify(manifest, null, "\t"));
+	keyed.set(build, copy);
+	return copy;
+}
+
+/**
+ * A released extension build to run a spec against, from BRAMBLE_OLD_EXTENSION: one build's
+ * dist-chromium (or its release zip, unpacked), or several joined with the path delimiter. Each spec
+ * names the versions it needs, so none passes with a build it says nothing about: `path` is null,
+ * and `why` says what was wanted and what was given, when none fits.
+ */
+export function olderExtension(want: { before?: string; atLeast?: string } = {}): {
+	path: string | null;
+	why: string;
+} {
+	const given = (process.env.BRAMBLE_OLD_EXTENSION ?? "").split(path.delimiter).filter(Boolean);
+	const builds = given.map((build) => ({
+		build,
+		version: JSON.parse(readFileSync(path.join(build, "manifest.json"), "utf8")).version as string,
+	}));
+	const fits = builds.find(
+		({ version }) =>
+			(want.before === undefined || versionBefore(version, want.before)) &&
+			(want.atLeast === undefined || !versionBefore(version, want.atLeast)),
+	);
+	const needs = [want.before && `before ${want.before}`, want.atLeast && `${want.atLeast} or later`]
+		.filter(Boolean)
+		.join(" and ");
+	const had = builds.length > 0 ? builds.map((b) => b.version).join(", ") : "none";
+	return {
+		path: fits ? withDevKey(fits.build) : null,
+		why: `needs BRAMBLE_OLD_EXTENSION with a released extension build${needs ? ` ${needs}` : ""} (given: ${had})`,
+	};
+}
 
 /**
  * Launch a persistent Chromium with the extension loaded and resolve its id from the MV3

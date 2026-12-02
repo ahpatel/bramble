@@ -9,6 +9,14 @@ type Reply = { ok?: boolean; data?: { value?: string } } | undefined;
 type Api = {
 	i18n: { getMessage(key: string): string };
 	runtime: { sendMessage(message: unknown): Promise<unknown> };
+	storage?: {
+		local: { get(key: string): Promise<Record<string, unknown>> };
+		onChanged: {
+			addListener(
+				cb: (changes: Record<string, { newValue?: unknown }>, area: string) => void,
+			): void;
+		};
+	};
 };
 const g = globalThis as { browser?: Api; chrome?: Api };
 const api = (g.browser ?? g.chrome) as Api;
@@ -17,6 +25,27 @@ const api = (g.browser ?? g.chrome) as Api;
 const id = new URLSearchParams(location.search).get("id") ?? "";
 const input = document.querySelector("input") as HTMLInputElement;
 input.setAttribute("aria-label", api.i18n.getMessage("fieldUsername"));
+
+// Settings' Text size, as the card around this box is drawn at: the step chosen in the popup, else
+// the browser's font size. Twin of content/text-scale.ts (docs/display-accessibility.md).
+function applyTextScale(chosen: unknown): void {
+	let scale = typeof chosen === "number" && chosen > 0 && chosen <= 3.5 ? chosen : null;
+	if (scale === null) {
+		const px = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+		scale = px > 0 ? Math.min(3.5, Math.max(0.75, px / 16)) : 1;
+	}
+	document.documentElement.style.setProperty("--tp-text-scale", String(scale));
+}
+applyTextScale(null);
+api.storage?.local.get("display.textSize").then(
+	(stored) => applyTextScale(stored["display.textSize"]),
+	() => {},
+);
+api.storage?.onChanged.addListener((changes, area) => {
+	if (area === "local" && "display.textSize" in changes) {
+		applyTextScale(changes["display.textSize"]?.newValue);
+	}
+});
 
 function send(payload: Record<string, unknown>): Promise<Reply> {
 	try {

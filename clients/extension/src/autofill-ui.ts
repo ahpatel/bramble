@@ -178,14 +178,14 @@ const STYLE = `
 					0 20px 48px -22px rgba(0, 0, 0, 0.38),
 					0 3px 10px rgba(0, 0, 0, 0.06);
 				font-family: var(--tp-font);
-				font-size: 13px;
+				font-size: calc(13px * var(--tp-text-scale, 1));
 				color: var(--tp-foreground);
 				text-align: left;
 				letter-spacing: normal;
 				text-transform: none;
 				font-style: normal;
 				text-indent: 0;
-				max-height: 380px;
+				max-height: calc(380px * var(--tp-text-scale, 1));
 				overflow-y: auto;
 				overscroll-behavior: contain;
 				margin: 0;
@@ -231,7 +231,7 @@ const STYLE = `
 				display: flex;
 				align-items: center;
 				justify-content: center;
-				font-size: 15px;
+				font-size: calc(15px * var(--tp-text-scale, 1));
 				font-weight: 700;
 				color: var(--tp-muted);
 				background: color-mix(in oklab, var(--tp-foreground) 8%, transparent);
@@ -249,7 +249,7 @@ const STYLE = `
 			}
 			.tp-name {
 				font-weight: 600;
-				font-size: 15px;
+				font-size: calc(15px * var(--tp-text-scale, 1));
 				white-space: nowrap;
 				overflow: hidden;
 				text-overflow: ellipsis;
@@ -268,7 +268,7 @@ const STYLE = `
 			}
 			.tp-user {
 				color: var(--tp-muted);
-				font-size: 13px;
+				font-size: calc(13px * var(--tp-text-scale, 1));
 				white-space: nowrap;
 				overflow: hidden;
 				text-overflow: ellipsis;
@@ -277,7 +277,7 @@ const STYLE = `
 				unicode-bidi: plaintext;
 			}
 			.tp-badge {
-				font-size: 11px;
+				font-size: calc(11px * var(--tp-text-scale, 1));
 				font-weight: 500;
 				letter-spacing: 0.2px;
 				padding: 3px 8px;
@@ -400,16 +400,22 @@ const STYLE = `
 			}
 			.tp-suggest-pw {
 				font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
-				font-size: 14px;
+				font-size: calc(14px * var(--tp-text-scale, 1));
 				letter-spacing: 0.5px;
 			}
 			/* The note under a capped list. Not a row: no hover, no key target. */
 			.tp-more {
 				padding: 6px 10px 4px;
 				text-align: center;
-				font-size: 11px;
+				font-size: calc(11px * var(--tp-text-scale, 1));
 				line-height: 1.3;
 				color: var(--tp-muted);
+			}
+			/* The keyboard fallback when the picker cannot vouch for a click. */
+			.tp-hint {
+				padding: 8px 12px;
+				color: var(--tp-muted);
+				font-size: calc(12px * var(--tp-text-scale, 1));
 			}
 			.tp-new-login {
 				display: flex;
@@ -422,7 +428,7 @@ const STYLE = `
 				background: none;
 				color: var(--tp-muted);
 				font: inherit;
-				font-size: 12px;
+				font-size: calc(12px * var(--tp-text-scale, 1));
 				text-align: left;
 				cursor: pointer;
 				-webkit-tap-highlight-color: transparent;
@@ -464,7 +470,7 @@ const STYLE = `
 			.tp-avatar-compact {
 				width: 30px;
 				height: 30px;
-				font-size: 11px;
+				font-size: calc(11px * var(--tp-text-scale, 1));
 				border-radius: clamp(6px, calc(var(--tp-radius) - 2px), 10px);
 			}
 			.tp-text-compact {
@@ -473,10 +479,10 @@ const STYLE = `
 				gap: 0;
 			}
 			.tp-text-compact .tp-name {
-				font-size: 13.5px;
+				font-size: calc(13.5px * var(--tp-text-scale, 1));
 			}
 			.tp-text-compact .tp-user {
-				font-size: 12px;
+				font-size: calc(12px * var(--tp-text-scale, 1));
 				margin: 0;
 				min-width: 0;
 			}
@@ -774,6 +780,52 @@ function render(
 	}
 	reportHeight();
 }
+
+// Settings' Text size (docs/display-accessibility.md): the step chosen in the popup, else the
+// browser's font size. Twin of content/text-scale.ts, kept inline so this bundle stays flat.
+type TextSizeStorage = {
+	local: { get(key: string): Promise<Record<string, unknown>> };
+	onChanged: {
+		addListener(cb: (changes: Record<string, { newValue?: unknown }>, area: string) => void): void;
+	};
+};
+const TEXT_SIZE_KEY = "display.textSize";
+
+function applyTextScale(chosen: unknown): void {
+	let scale = typeof chosen === "number" && chosen > 0 && chosen <= 3.5 ? chosen : null;
+	if (scale === null) {
+		const probe = document.createElement("div");
+		probe.style.cssText = "position:absolute;visibility:hidden;font-size:medium";
+		document.documentElement.append(probe);
+		const px = Number.parseFloat(getComputedStyle(probe).fontSize);
+		probe.remove();
+		scale = px > 0 ? Math.min(3.5, Math.max(0.75, px / 16)) : 1;
+	}
+	document.documentElement.style.setProperty("--tp-text-scale", String(scale));
+}
+
+function followTextSize(): void {
+	const g = globalThis as {
+		browser?: { storage?: TextSizeStorage };
+		chrome?: { storage?: TextSizeStorage };
+	};
+	const storage = (g.browser ?? g.chrome)?.storage;
+	applyTextScale(null);
+	storage?.local.get(TEXT_SIZE_KEY).then(
+		(stored) => {
+			applyTextScale(stored[TEXT_SIZE_KEY]);
+			reportHeight();
+		},
+		() => {},
+	);
+	storage?.onChanged.addListener((changes, area) => {
+		if (area !== "local" || !(TEXT_SIZE_KEY in changes)) return;
+		applyTextScale(changes[TEXT_SIZE_KEY]?.newValue);
+		reportHeight();
+	});
+}
+
+followTextSize();
 
 /** Report the list's height plus a small inset. The inset is the iframe's bottom margin for the
  *  list's own border: a viewport sized exactly to the border-box clips that last pixel at some

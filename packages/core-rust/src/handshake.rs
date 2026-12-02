@@ -63,11 +63,62 @@ fn params() -> Result<NoiseParams, String> {
         .map_err(|e| format!("noise params: {e}"))
 }
 
+/// Handshakes in progress kept at once, and sessions of any kind: past either, the oldest of that
+/// kind goes, so a stranger whose handshake stalls, or a host that never closes a session, can't
+/// grow the registry without end.
+const MAX_HANDSHAKES: usize = 64;
+const MAX_SESSIONS: usize = 1024;
+
 fn insert_session(reg: &mut Registry, s: Session) -> u32 {
+    insert_bounded(reg, s, MAX_HANDSHAKES, MAX_SESSIONS, crate::pake::forget)
+}
+
+fn insert_bounded(
+    reg: &mut Registry,
+    s: Session,
+    max_handshakes: usize,
+    max_sessions: usize,
+    mut evicted: impl FnMut(u32),
+) -> u32 {
+    if matches!(s, Session::Handshake(_)) {
+        evict_oldest(
+            reg,
+            max_handshakes - 1,
+            |s| matches!(s, Session::Handshake(_)),
+            &mut evicted,
+        );
+    }
+    evict_oldest(reg, max_sessions - 1, |_| true, &mut evicted);
     let id = reg.next;
     reg.next = reg.next.wrapping_add(1).max(1);
     reg.sessions.insert(id, s);
     id
+}
+
+/// Drop the oldest sessions `which` picks until `keep` are left. Ids count up to `next`, wrapping,
+/// so the oldest is the one furthest behind it.
+fn evict_oldest(
+    reg: &mut Registry,
+    keep: usize,
+    which: impl Fn(&Session) -> bool,
+    evicted: &mut impl FnMut(u32),
+) {
+    let mut ids: Vec<u32> = reg
+        .sessions
+        .iter()
+        .filter(|(_, s)| which(s))
+        .map(|(id, _)| *id)
+        .collect();
+    if ids.len() <= keep {
+        return;
+    }
+    let next = reg.next;
+    ids.sort_by_key(|id| std::cmp::Reverse(next.wrapping_sub(*id)));
+    let over = ids.len() - keep;
+    for id in ids.into_iter().take(over) {
+        reg.sessions.remove(&id);
+        evicted(id);
+    }
 }
 
 // ---- core (native-testable, no JS types) ----
@@ -649,6 +700,77 @@ mod tests {
         let (init, _msg1) = start_initiator(&a_priv, &b_pub).unwrap();
         assert!(encrypt(init, b"too soon").is_err());
         close(init);
+    }
+
+    use super::{insert_bounded, params, Registry, Session};
+    use std::collections::HashMap;
+
+    fn handshake() -> Session {
+        let (local, _) = gen_keypair().unwrap();
+        let (_, remote) = gen_keypair().unwrap();
+        let hs = snow::Builder::new(params().unwrap())
+            .local_private_key(&local)
+            .remote_public_key(&remote)
+            .build_responder()
+            .unwrap();
+        Session::Handshake(Box::new(hs))
+    }
+
+    fn transport() -> Session {
+        let (a_priv, a_pub) = gen_keypair().unwrap();
+        let (b_priv, b_pub) = gen_keypair().unwrap();
+        let mut init = snow::Builder::new(params().unwrap())
+            .local_private_key(&a_priv)
+            .remote_public_key(&b_pub)
+            .build_initiator()
+            .unwrap();
+        let mut resp = snow::Builder::new(params().unwrap())
+            .local_private_key(&b_priv)
+            .remote_public_key(&a_pub)
+            .build_responder()
+            .unwrap();
+        let (mut m, mut out) = (vec![0u8; 1024], vec![0u8; 1024]);
+        let n = init.write_message(&[], &mut m).unwrap();
+        resp.read_message(&m[..n], &mut out).unwrap();
+        let n = resp.write_message(&[], &mut m).unwrap();
+        init.read_message(&m[..n], &mut out).unwrap();
+        Session::Transport {
+            handshake_hash: init.get_handshake_hash().to_vec(),
+            remote_static: b_pub,
+            tx: Box::new(init.into_transport_mode().unwrap()),
+        }
+    }
+
+    #[test]
+    fn handshakes_in_progress_are_bounded_and_the_oldest_goes() {
+        let mut reg = Registry {
+            next: 1,
+            sessions: HashMap::new(),
+        };
+        let mut gone = vec![];
+        let live = insert_bounded(&mut reg, transport(), 3, 100, |id| gone.push(id));
+        let ids: Vec<u32> = (0..5)
+            .map(|_| insert_bounded(&mut reg, handshake(), 3, 100, |id| gone.push(id)))
+            .collect();
+        // A completed session is never evicted for a handshake.
+        assert_eq!(gone, vec![ids[0], ids[1]]);
+        assert!(reg.sessions.contains_key(&live));
+        assert_eq!(reg.sessions.len(), 4);
+    }
+
+    #[test]
+    fn sessions_of_any_kind_are_bounded_and_the_oldest_goes() {
+        let mut reg = Registry {
+            next: u32::MAX - 1,
+            sessions: HashMap::new(),
+        };
+        let mut gone = vec![];
+        // Across the wrap of the ids: the oldest is still the first made.
+        let ids: Vec<u32> = (0..4)
+            .map(|_| insert_bounded(&mut reg, transport(), 10, 3, |id| gone.push(id)))
+            .collect();
+        assert_eq!(gone, vec![ids[0]]);
+        assert_eq!(reg.sessions.len(), 3);
     }
 
     #[test]

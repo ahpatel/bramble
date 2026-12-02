@@ -9,6 +9,7 @@ import { t } from "./i18n";
 import { EARLY_CLICK_MS, hostIsTrustworthy } from "./legibility";
 import { isExtensionAlive, markExtensionDead, onTeardown, safeSendMessage } from "./lifecycle";
 import { html } from "./template";
+import { applyTextScale, watchTextScale } from "./text-scale";
 import type { CornerPromptPayload } from "./types";
 
 const CORNER_ID = "bramble-corner-prompt";
@@ -370,6 +371,8 @@ export function handleCornerPromptShow(payload: CornerPromptPayload): void {
 	// The card's box styling lives on the inner .tp-card (not :host) so a host
 	// page's CSS reset can't reach it; the shadow boundary keeps it encapsulated.
 	shadow.innerHTML = `${cornerStyles}<div class="tp-card">${body}</div>`;
+	watchTextScale();
+	applyTextScale(shadow, shadow.querySelector(".tp-card") as HTMLElement);
 	shadow.addEventListener("click", handleCornerCardClick, true);
 	if (payload.kind === "update-login") shadow.addEventListener("change", handleUpdateTargetPicked);
 	if (payload.kind === "save-login") mountUsernameField(shadow);

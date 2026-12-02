@@ -228,7 +228,7 @@ export function TapToUnlockSection() {
 							<Trans>Cancel</Trans>
 						</Button>
 					</div>
-					<p className="text-[11px] text-muted-foreground">
+					<p className="text-[0.6875rem] text-muted-foreground">
 						<Trans>
 							Registering with this device takes one tap. A security key takes two: one to create
 							the key, then one to unlock its secret.

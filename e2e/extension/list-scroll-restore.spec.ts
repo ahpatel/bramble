@@ -10,6 +10,7 @@ import {
 	STRONG_PW,
 	unlock,
 } from "./helpers";
+import { setTextSize } from "./text-size-walk";
 
 // #200. Rows are asserted by name, not pixels: a restored offset that is right in pixels still
 // shows the wrong rows when the virtualizer's row estimate is off.
@@ -18,10 +19,11 @@ const ENTRY_COUNT = 150;
 /** Deep enough that a few px of estimate error per row moves the list by whole rows. */
 const SCROLL_DEPTH = 6400;
 
-function bitwardenExport(): string {
+/** `longNames`: every third entry's name runs to several lines at a large text size. */
+function bitwardenExport(longNames = false): string {
 	const items = Array.from({ length: ENTRY_COUNT }, (_, i) => ({
 		type: 1,
-		name: `Entry ${String(i).padStart(3, "0")}`,
+		name: `Entry ${String(i).padStart(3, "0")}${longNames && i % 3 === 0 ? " for an account whose name runs on and on" : ""}`,
 		notes: `Notes for entry ${i}`,
 		login: {
 			username: `user${i}@example.com`,
@@ -32,7 +34,11 @@ function bitwardenExport(): string {
 	return JSON.stringify({ encrypted: false, items });
 }
 
-async function popupWithLongList(context: BrowserContext, extensionId: string): Promise<Page> {
+async function popupWithLongList(
+	context: BrowserContext,
+	extensionId: string,
+	longNames = false,
+): Promise<Page> {
 	const setup = await context.newPage();
 	await createVault(setup, extensionId);
 	await setup.goto(`${optionsUrl(extensionId)}?screen=import`);
@@ -50,7 +56,7 @@ async function popupWithLongList(context: BrowserContext, extensionId: string): 
 	await card.locator('input[type="file"]').setInputFiles({
 		name: "bitwarden-export.json",
 		mimeType: "application/json",
-		buffer: Buffer.from(bitwardenExport(), "utf8"),
+		buffer: Buffer.from(bitwardenExport(longNames), "utf8"),
 	});
 	await setup.getByRole("button", { name: new RegExp(`Import ${ENTRY_COUNT} items`) }).click();
 	await expect(setup.getByText(`Imported ${ENTRY_COUNT} items`)).toBeVisible({ timeout: 60_000 });
@@ -63,7 +69,8 @@ async function popupWithLongList(context: BrowserContext, extensionId: string): 
 	return popup;
 }
 
-const list = (page: Page) => page.locator("div.overflow-y-auto:has([data-entry-row])");
+/** The list's scroller: its own box, or the whole screen at a large text size. */
+const list = (page: Page) => page.locator('[data-scroll-restoration-id="vault-list"]');
 
 /** Names of the rows on screen, top first, as their "Open …" button labels. */
 const visibleRows = (page: Page): Promise<string[]> =>
@@ -110,6 +117,21 @@ test("the back button returns to the row the list was on", async ({ context, ext
 	const rows = await scrollDeep(popup);
 
 	await openRecord(popup, rows[2]!);
+	await popup.getByRole("button", { name: "Go back" }).click();
+
+	await expect.poll(() => topRow(popup)).toBe(rows[0]);
+});
+
+test("at a large text size, where rows differ in height, back returns to the same row", async ({
+	context,
+	extensionId,
+}) => {
+	test.setTimeout(120_000);
+	const popup = await popupWithLongList(context, extensionId, true);
+	await setTextSize(popup, 2);
+	const rows = await scrollDeep(popup);
+
+	await openRecord(popup, rows[1]!);
 	await popup.getByRole("button", { name: "Go back" }).click();
 
 	await expect.poll(() => topRow(popup)).toBe(rows[0]);

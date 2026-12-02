@@ -162,6 +162,11 @@ export async function useLocalRelay(page: Page): Promise<void> {
 	await page.getByLabel(/TURN \/ ICE servers URL/i).fill("");
 }
 
+/** The pairing code an inviter shows: a textarea in this build, an input in released ones. */
+export function pairingCodeField(page: Page) {
+	return page.locator('textarea[readonly], input[readonly][value^="bramble-pair-"]');
+}
+
 /**
  * Run the inviter flow from the Sync panel and return the pairing code. Re-auth included: adding
  * a device is authorised by the master password, not just an unlocked session.
@@ -177,7 +182,7 @@ export async function invite(page: Page): Promise<string> {
 		.click();
 	await page.locator('input[type="password"]').first().fill(PW);
 	await page.getByRole("button", { name: "Continue", exact: true }).click();
-	const codeField = page.locator("textarea[readonly]");
+	const codeField = pairingCodeField(page);
 	await expect(codeField).toBeVisible();
 	const code = await codeField.inputValue();
 	expect(code).toMatch(/^bramble-pair-1\./);

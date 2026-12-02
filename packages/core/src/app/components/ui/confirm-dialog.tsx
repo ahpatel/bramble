@@ -49,7 +49,7 @@ export function ConfirmDialog({
 				<h3 className="text-base">{title}</h3>
 				{children}
 				{error && <p className="text-sm text-destructive">{error}</p>}
-				<div className="flex items-center justify-end gap-2 pt-1">
+				<div className="flex flex-wrap items-center justify-end gap-2 pt-1 text-large:*:grow">
 					<Button variant="secondary" size="sm" onClick={onClose} disabled={busy}>
 						<Trans>Cancel</Trans>
 					</Button>

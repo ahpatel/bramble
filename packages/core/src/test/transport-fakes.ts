@@ -9,7 +9,7 @@ import {
 	type WantedBlob,
 } from "../sync/transport/blob-sync";
 import { makeChannel } from "../sync/transport/channel";
-import type { PeerSession } from "../sync/transport/mesh";
+import type { MeshOptions, PeerSession } from "../sync/transport/mesh";
 import type { PeerSource, Stoppable } from "../sync/transport/peer-session";
 import type { RosterSyncWasm } from "../sync/transport/roster-sync";
 import type { BlobStore } from "../vault/blob-store";
@@ -105,4 +105,34 @@ export function testBlobSession(
 		localSources: [source],
 		...extra,
 	});
+}
+
+/** The relay mesh, for what only a relay session does, such as hearing out a device the roster
+ * doesn't hold: it brings each peer handed to `dial`, as an announce would. Pass `join` and a wasm
+ * from `relayWasm`. */
+export function fakeRelay(): {
+	join: (opts: MeshOptions) => Promise<Stoppable>;
+	dial: (peer: PeerSession) => void;
+} {
+	let onPeer: ((peer: PeerSession) => void) | null = null;
+	const early: PeerSession[] = [];
+	return {
+		join: async (opts) => {
+			onPeer = opts.onPeer;
+			for (const peer of early.splice(0)) onPeer(peer);
+			return { stop() {} };
+		},
+		dial: (peer) => {
+			if (onPeer) onPeer(peer);
+			else early.push(peer);
+		},
+	};
+}
+
+/** `wasm` with the relay signing key a mesh session makes before it joins. */
+export function relayWasm(wasm: RosterSyncWasm): RosterSyncWasm {
+	return {
+		...wasm,
+		nostr_generate_key: () => ({ secretKey: "AAAA", publicKey: "AAAA" }),
+	};
 }

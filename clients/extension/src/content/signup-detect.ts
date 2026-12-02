@@ -20,6 +20,7 @@ import {
 	closestAcrossShadow,
 	deepQuery,
 	deepQueryAll,
+	isPersonNameField,
 	isRendered,
 	labelText,
 	looksLikeEmail,
@@ -52,7 +53,6 @@ export const THRESHOLD = 100;
 const CURRENT_PASSWORD_RE = /current.?password|old.?password|existing.?password/i;
 const CREATE_HINT_RE =
 	/new.?password|create.?password|set.?(a.?)?password|choose.?(a.?)?password|confirm.?password|repeat.?password|re.?enter.?password|re.?type.?password/i;
-const NAME_HINT_RE = /first.?name|last.?name|full.?name|given.?name|family.?name/i;
 
 // --- URL path patterns. Mostly English even on localized sites, so path-safe. ---
 const SIGNUP_URL_RE =
@@ -329,21 +329,10 @@ function hasTermsSignal(scope: ParentNode): boolean {
 
 /** True if scope carries a name field (given/family/full name), a login form never does. */
 function hasNameField(scope: ParentNode): boolean {
-	if (
-		deepQuery(
-			'input[autocomplete~="given-name"], input[autocomplete~="family-name"], input[autocomplete~="name"]',
-			scope,
-		)
-	) {
-		return true;
-	}
-	for (const el of deepQueryAll<HTMLInputElement>(
+	return deepQueryAll<HTMLInputElement>(
 		'input[type="text"]:not([readonly]):not([disabled]), input:not([type]):not([readonly]):not([disabled])',
 		scope,
-	)) {
-		if (NAME_HINT_RE.test(`${attrHint(el)} ${labelText(el)}`)) return true;
-	}
-	return false;
+	).some((el) => isPersonNameField(el, labelText(el)));
 }
 
 /**
@@ -529,10 +518,53 @@ export function shouldSuggestPassword(
  * fails to look like a signup. And where there is no password box in reach at all, only a
  * confirm-email pair is decisive, because a signup's email step and a two-step login's are
  * otherwise identical.
+ *
+ * That bar is set for hiding saved logins, where a wrong guess breaks a login. The alias row
+ * hides nothing and acts only when clicked, so `saysSignup` lets weaker evidence offer it too,
+ * which is what reaches the sign-ups that open with the email alone.
  */
-export function shouldSuggestAlias(field: HTMLInputElement): boolean {
+export function shouldSuggestAlias(
+	field: HTMLInputElement,
+	opts: { hasExistingLogins?: boolean } = {},
+): boolean {
 	if (!looksLikeEmail(field) || field.value) return false;
-	return isOnAccountCreationForm(field);
+	return isOnAccountCreationForm(field) || saysSignup(field, opts);
+}
+
+// Words that make an email box a mailing list rather than an account.
+const SUBSCRIBE_TERMS = [
+	"subscribe",
+	"newsletter",
+	"abonnieren",
+	"s'abonner",
+	"suscribirse",
+	"suscríbete",
+];
+
+/**
+ * True if the page calls itself a sign-up and nothing about it says login.
+ *
+ * Enough to add the alias row, never to hide anything. A saved login for the site, a current
+ * password anywhere in the form (hidden ones too: a two-step login often renders its second step
+ * early), a login route and "forgot password" or "remember me" each rule it out. So does
+ * subscribe wording on the form, which is a mailing list. Sign-up wording is read where
+ * `collectSignupText` reads it (the form's controls, the page's headings and title), never in
+ * links, since a login page's way out to sign-up is a link.
+ */
+function saysSignup(field: HTMLInputElement, opts: { hasExistingLogins?: boolean }): boolean {
+	if (opts.hasExistingLogins) return false;
+	const doc = field.ownerDocument;
+	const scope: ParentNode = scopeFormOf(field) ?? doc;
+	const passwords = deepQueryAll<HTMLInputElement>('input[type="password"]', scope);
+	if (passwords.some(isCurrentPassword)) return false;
+	const path = `${location.pathname}${location.search}`;
+	if (LOGIN_URL_RE.test(path)) return false;
+	const hay = collectSignupText(scope, doc);
+	if (LOGIN_TERMS.some((t) => collectLoginText(scope, hay).includes(t))) return false;
+	const controls = deepQueryAll<HTMLElement>(BUTTON_SELECTOR, scope).map(controlText);
+	const own = `${fieldHint(field)} ${controls.join(" ")}`.toLowerCase();
+	if (SUBSCRIBE_TERMS.some((t) => own.includes(t))) return false;
+	return SIGNUP_URL_RE.test(path) || SIGNUP_TERMS.some((t) => hay.includes(t));
 }
 
 /**

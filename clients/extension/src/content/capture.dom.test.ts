@@ -192,6 +192,24 @@ describe("formless SPA login (skanetrafiken fixture)", () => {
 	});
 });
 
+// Etsy's shape: a first name between the email and the password. The login is the email.
+it("saves the email, not the first name, from a signup that asks for both", () => {
+	document.body.innerHTML = `
+		<form>
+			<input id="email" name="email" type="email" />
+			<input id="first" name="first_name" type="text" />
+			<input id="pass" name="password" type="password" autocomplete="new-password" />
+			<button type="submit">Register</button>
+		</form>`;
+	(document.getElementById("email") as HTMLInputElement).value = "jordan@example.com";
+	(document.getElementById("first") as HTMLInputElement).value = "Jordan";
+	const pass = document.getElementById("pass") as HTMLInputElement;
+	pass.value = "c0rrect-h0rse-battery";
+	notePasswordEdit(pass);
+	onSubmit();
+	expect(captures()[0]?.username).toBe("jordan@example.com");
+});
+
 describe("existing submit paths still emit synchronously", () => {
 	beforeEach(() => {
 		document.body.innerHTML = `

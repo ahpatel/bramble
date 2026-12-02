@@ -83,8 +83,8 @@ msgstr "{0, plural, one {ব্যাকআপ হয়নি: #টি সং�
 msgid "{0, plural, one {This backup has # attachment, which Bramble can't store on this device yet. Keep the backup file, which still has it.} other {This backup has # attachments, which Bramble can't store on this device yet. Keep the backup file, which still has them.}}"
 msgstr "{0, plural, one {এই ব্যাকআপে #টি সংযুক্তি আছে, যা Bramble এখনো এই ডিভাইসে রাখতে পারে না। ব্যাকআপ ফাইলটি রেখে দিন, এতে সংযুক্তিটি এখনো আছে।} other {এই ব্যাকআপে #টি সংযুক্তি আছে, যা Bramble এখনো এই ডিভাইসে রাখতে পারে না। ব্যাকআপ ফাইলটি রেখে দিন, এতে সংযুক্তিগুলো এখনো আছে।}}"
 
-#. placeholder {0}: shortKey(d.publicKey)
-#. placeholder {1}: addedOn(d.addedAt)
+#. placeholder {0}: fingerprint(publicKey)
+#. placeholder {1}: formatDate(addedAt)
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "{0} · added {1}"
 msgstr "{0} · যোগ হয়েছে {1}"
@@ -443,6 +443,10 @@ msgstr "এটি একটি ডিভাইসে আছে। কিছু�
 msgid "A device is online but can't connect to this one."
 msgstr "একটি ডিভাইস অনলাইনে আছে, কিন্তু এই ডিভাইসের সাথে কানেক্ট হতে পারছে না।"
 
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "A device is trying to sync with this one."
+msgstr "একটি ডিভাইস এই ডিভাইসটির সাথে সিঙ্ক করার চেষ্টা করছে।"
+
 #: packages/core/src/app/screens/Settings/components/RecoveryCodeSection.tsx
 msgid "A one-time backup code that unlocks your vault if you're locked out."
 msgstr "একবার ব্যবহারযোগ্য একটি ব্যাকআপ কোড, ভল্টে ঢুকতে না পারলে যা দিয়ে আনলক করতে পারবেন।"
@@ -616,8 +620,8 @@ msgid "Added {added}"
 msgstr "{added} যোগ করা হয়েছে"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Added by an older version of Bramble. Update that device, then enter your master password on it."
-msgstr "Bramble-এর পুরোনো সংস্করণ থেকে যোগ করা হয়েছে। সেই ডিভাইসটি আপডেট করুন, তারপর সেটিতে আপনার মাস্টার পাসওয়ার্ড দিন।"
+#~ msgid "Added by an older version of Bramble. Update that device, then enter your master password on it."
+#~ msgstr "Bramble-এর পুরোনো সংস্করণ থেকে যোগ করা হয়েছে। সেই ডিভাইসটি আপডেট করুন, তারপর সেটিতে আপনার মাস্টার পাসওয়ার্ড দিন।"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Added from a device using a different master password. Make the passwords match."
@@ -1607,6 +1611,10 @@ msgstr "চালিয়ে যান"
 msgid "Continue in a window"
 msgstr "একটি উইন্ডোতে চালিয়ে যান"
 
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "Contrast"
+msgstr "কনট্রাস্ট"
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Controls which URLs this entry will offer credentials for."
 msgstr "এই এন্ট্রি কোন কোন URL-এ লগইনের তথ্য দেখাবে, তা এখান থেকে ঠিক করা যায়।"
@@ -1720,6 +1728,10 @@ msgstr "ব্রিচের জন্য পরীক্ষা করা য�
 msgid "Couldn't export the backup: {0}"
 msgstr "ব্যাকআপ এক্সপোর্ট করা যায়নি: {0}"
 
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Couldn't let it in."
+msgstr "এটিকে প্রবেশ করানো যায়নি।"
+
 #: packages/core/src/app/screens/Import/components/KdbxUnlock.tsx
 msgid "Couldn't open this database."
 msgstr "এই ডেটাবেস খোলা যায়নি।"
@@ -1740,6 +1752,10 @@ msgstr "ওই ট্রান্সফারটি পড়া যায়ন
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 msgid "Couldn't read this file."
 msgstr "এই ফাইলটি পড়া যায়নি।"
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Couldn't remove it. It changed: look again."
+msgstr "এটি সরানো যায়নি। এটি পরিবর্তিত হয়েছে: আবার দেখুন।"
 
 #: packages/core/src/app/screens/Restore/RestoreShell.tsx
 msgid "Couldn't restore this backup."
@@ -1881,6 +1897,7 @@ msgstr "প্রতিদিন"
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Dark"
 msgstr "ডার্ক"
+
 
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Default password manager"
@@ -2226,6 +2243,10 @@ msgstr "আনলক করতে আপনার জরুরি কোড ল�
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Enter your master password so this device can check which devices may sync with it."
 msgstr "আপনার মাস্টার পাসওয়ার্ড লিখুন যাতে এই ডিভাইসটি যাচাই করতে পারে কোন ডিভাইসগুলো এর সাথে সিঙ্ক হতে পারে।"
+
+#: packages/core/src/app/components/WaitingDeviceCard.tsx
+msgid "Enter your master password so your other devices can sync with this one."
+msgstr "আপনার মাস্টার পাসওয়ার্ড লিখুন যাতে আপনার অন্যান্য ডিভাইস এই ডিভাইসটির সাথে সিঙ্ক করতে পারে।"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Enter your master password to authorize the new device. This proves the request came from you, not just a device that was already unlocked."
@@ -2726,6 +2747,10 @@ msgstr "এই ব্যাকআপের মাস্টার পাসওয
 #~ msgid "Incorrect recovery code"
 #~ msgstr "ভুল রিকভারি কোড"
 
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "Increase contrast"
+msgstr "কনট্রাস্ট বাড়ান"
+
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "Interrupted: Bramble was closed before this backup was confirmed. It will run again next time you open Bramble."
 msgstr "থেমে গেছে: এই ব্যাকআপ নিশ্চিত হওয়ার আগেই Bramble বন্ধ হয়ে গিয়েছিল। পরের বার Bramble খুললে এটি আবার চলবে।"
@@ -2980,9 +3005,22 @@ msgstr "{0} বাদ দেওয়া হয়েছে {1}-এ: হোস�
 msgid "Length"
 msgstr "দৈর্ঘ্য"
 
+#. placeholder {0}: label || "device"
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Let {0} in"
+msgstr "{0} কে প্রবেশ করতে দিন"
+
 #: packages/core/src/app/components/SshAgentRequests.tsx
 msgid "Let {server} use your SSH keys?"
 msgstr "{server}-কে আপনার SSH কীগুলো ব্যবহার করতে দেবেন?"
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Let in"
+msgstr "প্রবেশ করতে দিন"
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Let it in if it's yours."
+msgstr "এটি আপনার হলে প্রবেশ করতে দিন।"
 
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Light"
@@ -3114,6 +3152,10 @@ msgstr "Bramble-কে আপনার ডিফল্ট পাসওয়া�
 #: packages/core/src/app/components/DefaultManagerCard.tsx
 msgid "Make default"
 msgstr "ডিফল্ট করুন"
+
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "Make text larger or smaller than your system's"
+msgstr "আপনার সিস্টেমের তুলনায় টেক্সট বড় বা ছোট করুন"
 
 #: packages/core/src/app/routes/PasskeyVerifyRoute.tsx
 #: packages/core/src/app/screens/Auth/Auth.tsx
@@ -3493,6 +3535,10 @@ msgstr "লগইন সেভ করার প্রস্তাব দিন"
 msgid "Older version on the other device? Compare this instead:"
 msgstr "অন্য ডিভাইসে পুরোনো ভার্সন আছে? তাহলে এটি মিলিয়ে দেখুন:"
 
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "On"
+msgstr "চালু"
+
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "One-click sign-in for {name} is coming in a future update. For now, pick a provider under \"Bring your own storage\"."
 msgstr "{name}-এর জন্য এক ক্লিকে সাইন-ইন আসছে সামনের কোনো আপডেটে। আপাতত \"নিজের স্টোরেজ ব্যবহার করুন\" থেকে একটি প্রোভাইডার বেছে নিন।"
@@ -3552,6 +3598,10 @@ msgstr "এনক্রিপ্ট করা একটি .bramble ব্যা
 msgid "Open attachment"
 msgstr "সংযুক্তি খুলুন"
 
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Open Bramble on that device and enter your master password there."
+msgstr "ওই ডিভাইসে Bramble খুলুন এবং সেখানে আপনার মাস্টার পাসওয়ার্ড লিখুন।"
+
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #~ msgid "Open Bramble on this computer, go to Settings and choose Connect a browser, then enter the code it shows."
 #~ msgstr "Open Bramble on this computer, go to Settings and choose Connect a browser, then enter the code it shows."
@@ -3567,6 +3617,10 @@ msgstr "এই কম্পিউটারে Bramble খুলুন, সেট
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 msgid "Open Bramble on your other device and scan the code, or paste it there."
 msgstr "আপনার অন্য ডিভাইসে Bramble খুলে কোডটি স্ক্যান করুন, অথবা সেখানে পেস্ট করুন।"
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Open Bramble on your other devices and enter your master password there."
+msgstr "আপনার অন্যান্য ডিভাইসে Bramble খুলুন এবং সেখানে আপনার মাস্টার পাসওয়ার্ড লিখুন।"
 
 #: packages/core/src/app/screens/Import/components/KdbxUnlock.tsx
 msgid "Open database"
@@ -4178,6 +4232,10 @@ msgstr "রিস্টোর হচ্ছে…"
 msgid "Reused"
 msgstr "একাধিক জায়গায় ব্যবহৃত"
 
+#: packages/core/src/app/components/WaitingDeviceCard.tsx
+msgid "Review"
+msgstr "পর্যালোচনা"
+
 #. placeholder {0}: provider.label
 #: packages/core/src/app/screens/Import/ImportShell.tsx
 msgid "Review what we found in your {0} export"
@@ -4629,6 +4687,10 @@ msgstr "সাইন ইন করুন এবং Bramble তার নিজ�
 msgid "Sites you've muted"
 msgstr "যেসব সাইট আপনি মিউট করেছেন"
 
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "Size"
+msgstr "আকার"
+
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 #~ msgid "Skip your password on this device with {name}."
 #~ msgstr "Skip your password on this device with {name}."
@@ -4657,6 +4719,7 @@ msgstr "কোনো সমস্যা হয়েছে"
 msgid "Something went wrong after linking."
 msgstr "লিংক করার পর কোনো সমস্যা হয়েছে।"
 
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #: packages/core/src/hooks/useCryptoErrorMessage.tsx
 msgid "Something went wrong. Please try again."
 msgstr "কোনো সমস্যা হয়েছে। দয়া করে আবার চেষ্টা করুন।"
@@ -4757,6 +4820,10 @@ msgstr "পাসওয়ার্ডের শক্তি"
 msgid "Strong"
 msgstr "শক্তিশালী"
 
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "Stronger text and borders, and no see-through panels"
+msgstr "আরও গাঢ় টেক্সট ও বর্ডার এবং কোনো স্বচ্ছ প্যানেল নেই"
+
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Subdomain match"
 msgstr "সাবডোমেইন মিল"
@@ -4819,6 +4886,18 @@ msgstr "মেইলবক্সের মাধ্যমে সিঙ্ক হ
 msgid "System"
 msgstr "সিস্টেম"
 
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "System ({systemPercent})"
+msgstr "সিস্টেম ({systemPercent})"
+
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "System (off)"
+msgstr "সিস্টেম (বন্ধ)"
+
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "System (on)"
+msgstr "সিস্টেম (চালু)"
+
 #: packages/core/src/app/bulk-actions/tags.tsx
 msgid "Tag"
 msgstr "ট্যাগ"
@@ -4880,6 +4959,10 @@ msgstr "টেলিফোন"
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #~ msgid "Test"
 #~ msgstr "Test"
+
+#: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
+msgid "Text size"
+msgstr "টেক্সট আকার"
 
 #: packages/core/src/app/screens/Settings/components/BrowserUnlockKeysSection.tsx
 msgid "That browser asks for its master password next time. Remove the key in that browser too."
@@ -5275,6 +5358,10 @@ msgstr "এই ডিভাইস"
 #: packages/core/src/app/screens/Settings/components/BrowserPairingSection.tsx
 msgid "This device can't add devices right now: your other devices no longer recognize it. Disconnect, then join again with a code from another device."
 msgstr "এই ডিভাইস এখন অন্য ডিভাইস যোগ করতে পারছে না: আপনার অন্য ডিভাইসগুলো এটিকে আর চিনতে পারছে না। ডিসকানেক্ট করুন, তারপর অন্য ডিভাইসের কোড দিয়ে আবার যুক্ত হন।"
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "This device can't check new devices."
+msgstr "এই ডিভাইসটি নতুন ডিভাইস যাচাই করতে পারে না।"
 
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 msgid "This device doesn't trust the mailbox's certificate"

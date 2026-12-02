@@ -12,7 +12,9 @@ export function BrambleGlyph({ className }: BrambleGlyphProps) {
 	return (
 		<span
 			aria-hidden="true"
-			className={className}
+			// A Windows contrast theme drops the background colour the mask shows through, so there
+			// it is the theme's text colour.
+			className={`${className ?? ""} forced-colors:forced-color-adjust-none forced-colors:bg-[CanvasText]!`}
 			style={{
 				display: "inline-block",
 				backgroundColor: "currentColor",

@@ -56,19 +56,26 @@ written out, it finds no file and refuses to start.
 
 ### Docker
 
-The image is built from the repository root, because the server shares the sync protocol with the
-apps:
+Prebuilt images for amd64 and arm64 are on GitHub's container registry and, as
+`bramblepass/mailbox`, on Docker Hub: the same image on both. Pin a version, such as `:0.1.0`, to
+choose when you upgrade:
+
+```sh
+docker run -d -p 7401:7401 -v bramble-mailbox:/data ghcr.io/bramble-sh/mailbox:latest
+```
+
+To build it yourself instead, build from the repository root, because the server shares the sync
+protocol with the apps. It needs BuildKit, Docker's default builder: the legacy one ignores
+`Dockerfile.dockerignore` and sends the whole repository.
 
 ```sh
 docker build -f services/mailbox/Dockerfile -t bramble-mailbox .
-docker run -d -p 7401:7401 -v bramble-mailbox:/data bramble-mailbox
 ```
 
-It needs BuildKit, Docker's default builder: the legacy one ignores `Dockerfile.dockerignore` and
-sends the whole repository. The server runs as the unprivileged `node` user, uid 1000, with
-`DATA_DIR=/data`, and reports its health from `/health`. A named volume gets the right owner by
-itself; a bind-mounted data directory must be writable by uid 1000 (`chown 1000:1000`), or the
-server stops at start with "Can't write to DATA_DIR".
+The server runs as the unprivileged `node` user, uid 1000, with `DATA_DIR=/data`, and reports its
+health from `/health`. A named volume gets the right owner by itself; a bind-mounted data directory
+must be writable by uid 1000 (`chown 1000:1000`), or the server stops at start with "Can't write to
+DATA_DIR".
 
 For a private mailbox, mount the token as a file, as Docker and Compose secrets do. Compose mounts
 a file secret with its owner and mode from the host, so the file must be readable by uid 1000 too,
@@ -77,7 +84,7 @@ or the server stops with "Unreadable MAILBOX_TOKEN_FILE (EACCES)":
 ```yaml
 services:
   mailbox:
-    image: bramble-mailbox
+    image: ghcr.io/bramble-sh/mailbox:latest
     ports: ["7401:7401"]
     volumes: ["mailbox:/data"]
     environment:
@@ -102,6 +109,23 @@ out of the server, change the token. Change it in the app first: the app's last 
 token hands the new one to devices that only meet through the mailbox. Once each device has synced,
 change it here and restart. If you change it here first, those devices can't reach the server until
 they sync with another device directly or someone enters the new token on them.
+
+### Check where an image came from
+
+Each published image comes with a build provenance attestation: a record, signed through GitHub
+while [the publishing workflow](../../.github/workflows/server-images.yml) runs, of the image's
+digest, the commit it was built from and the workflow that built it. Check one with the GitHub
+CLI, signed in with `gh auth login`:
+
+```sh
+gh attestation verify oci://ghcr.io/bramble-sh/mailbox:0.1.0 \
+  --repo bramble-sh/bramble \
+  --signer-workflow bramble-sh/bramble/.github/workflows/server-images.yml
+```
+
+It checks the copy on Docker Hub the same way (`oci://docker.io/bramblepass/mailbox:0.1.0`). It
+fails if the image wasn't built by that workflow in this repository, or was changed after it was
+built. It doesn't vouch for the code itself, and `docker pull` doesn't run it for you.
 
 ## Hosted (Cloudflare)
 
@@ -132,8 +156,12 @@ exist: Worker code still runs near each user, but the data rests in the EU.
    (bramble.sh's DNS must be on the same Cloudflare account). Hosted anywhere else, point that name
    at it instead; no app needs an update.
 
-After a schema change, run step 3 again before deploying. The rate limits and the quota are in
-`wrangler.jsonc`. Workers Logs is on without invocation logs, and traces are off, because both
+Every deploy after that goes through `.github/workflows/service-deploy.yml` (`gh workflow run
+service-deploy.yml -f service=mailbox`): from `main`, once CI has passed, with one approval. It applies new migrations,
+deploys with the commit as the version's tag, and attests the bundle. An hourly public check holds
+the live Worker to that commit and reports any change made another way, a deploy from a laptop or a
+query run on the database by hand included (docs/hosted-service-transparency.md). The rate limits
+and the quota are in `wrangler.jsonc`. Workers Logs is on without invocation logs, and traces are off, because both
 would record URLs that hold mailbox ids.
 
 Deploying it alone sells nothing: accounts are opened and paid for through the billing Worker and

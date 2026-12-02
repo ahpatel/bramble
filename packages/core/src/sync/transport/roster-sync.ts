@@ -7,42 +7,37 @@
 // the background (fetchLocalPayload / pushRemotePayload), so this stays storage-free.
 // See docs/p2p-sync.md.
 
-import { flags } from "../../flags";
-import {
-	canonicalRosterEntry,
-	decodeRoster,
-	encodeRoster,
-	type RosterEntry,
-	type RosterPayload,
-	splitRemoteRoster,
-} from "..";
-import {
-	type AdmissionRecord,
-	type AdmissionState,
-	admits,
-	keepRecords,
-	named,
-	recordId,
-	recordMessage,
-	trustedKeys,
-} from "../admission";
-import type { WaitingDevice } from "../admission-store";
+import type { RosterPayload } from "..";
+import type { AdmissionState } from "../admission";
+import type { WaitingResult } from "../admission-store";
 import { outgoingPayload } from "../entries-payload";
-import { carriesRevokedKey } from "../roster";
 import type { Channel } from "./channel";
-import type { Awaitable } from "./handshake";
+import { type HearingLog, type Hearings, hear, hearings } from "./hearing";
 import type { PeerSession } from "./mesh";
 import type { NostrWasm } from "./nostr-signer";
-import { authenticatePeer, currentRoster, inRoster, type RosterHandshakeWasm } from "./peer-auth";
-import { type MeshSession, type PeerSource, startMeshSession } from "./peer-session";
+import {
+	authenticateMember,
+	authenticateOrHear,
+	currentRoster,
+	inRoster,
+	type RosterHandshakeWasm,
+	type Stranger,
+} from "./peer-auth";
+import {
+	type MeshSession,
+	type MeshSessionOptions,
+	type PeerSource,
+	startMeshSession,
+} from "./peer-session";
+import { judgeRosterEnvelope, type RosterVerifyWasm } from "./roster-judge";
 import { recvSecure, sendSecure } from "./secure-channel";
 
-/** Ed25519 roster-entry verification (Item A). Optional: absent on hosts not yet wired for roster
- * signing (e.g. an older mobile native-crypto shim), where verification degrades to
- * verify-if-present (pass-through). See docs/p2p-sync-revocation-hardening.md. */
-interface RosterVerifyWasm {
-	roster_verify?(publicB64: string, message: string, sigB64: string): Awaitable<boolean>;
-}
+export {
+	judgeIntroduction,
+	judgeRosterEnvelope,
+	type RosterJudgement,
+	verifyRosterEnvelope,
+} from "./roster-judge";
 
 export type RosterSyncWasm = NostrWasm & RosterHandshakeWasm & RosterVerifyWasm;
 type Report = (status: string) => void;
@@ -79,13 +74,20 @@ export interface RosterSyncOptions {
 	pushRemoteRoster?: (json: string) => Promise<void>;
 	/** This device's group admission state, null when it has no key yet. */
 	fetchAdmission?: () => Promise<AdmissionState | null>;
-	/** New devices this one could not let in yet (JSON `WaitingDevice[]`), to keep. */
-	pushWaiting?: (json: string) => Promise<void>;
-	/** Take peers from here rather than the relay mesh. See PeerSource. */
+	/** New devices this one could not let in yet (JSON `WaitingDevice[]`), to keep: which it kept. */
+	pushWaiting?: (json: string) => Promise<WaitingResult | undefined>;
+	/** Whether the user declined the device with this key: it isn't heard out again. */
+	isDeclined?: (publicKey: string) => Promise<boolean>;
+	/** Where the vault keeps when each device it heard out may be heard again. */
+	hearingLog?: HearingLog;
+	/** Take peers from here rather than the relay mesh: a local link. See PeerSource. */
 	peerSource?: PeerSource;
+	/** The relay mesh joiner; overridden in tests. */
+	join?: MeshSessionOptions["join"];
 	/** Relay only: a device to leave to the local link. Ignored with a peerSource. */
 	skipPeer?: (peerPub: string) => boolean;
-	/** A peer passed roster-auth: its device key, and the key the session is named by. */
+	/** A member passed roster-auth and its first envelope arrived, so it counts this device a member
+	 * too: its device key, and the key the session is named by. */
 	onAuthenticated?: (peerPub: string, remote: string) => void;
 }
 
@@ -97,10 +99,11 @@ interface SyncEnvelope {
 	resend?: boolean;
 }
 
+/** The roster goes first: a device that only hears this one out reads no further. */
 async function localEnvelope(opts: RosterSyncOptions): Promise<string> {
-	const entries = outgoingPayload(await opts.fetchLocalPayload());
 	const roster = opts.fetchLocalRoster ? await opts.fetchLocalRoster() : undefined;
-	return JSON.stringify({ entries, roster } satisfies SyncEnvelope);
+	const entries = outgoingPayload(await opts.fetchLocalPayload());
+	return JSON.stringify({ roster, entries } satisfies SyncEnvelope);
 }
 
 /** Merge what a peer sent. True when it asked for the whole envelope again. Rejects when a merge
@@ -134,164 +137,12 @@ async function applyRoster(
 	if (judged.waiting.length > 0) await opts.pushWaiting?.(JSON.stringify(judged.waiting));
 }
 
-/** What judging a peer's roster yields: what to merge, and new devices to keep for later. */
-export interface RosterJudgement {
-	roster: string;
-	waiting: WaitingDevice[];
-}
-
-/** How many records naming it a waiting device keeps. */
-const WAITING_RECORDS = 4;
-
-/** How many record signature results each crypto host remembers. */
-const VERDICTS_KEPT = 4096;
-
-/** How many new record signatures one roster may cost; the rest wait for a later roster. */
-const CHECKS_PER_ROSTER = 256;
-
-/** Signature results per crypto host, so a record that keeps arriving (one this device doesn't
- * keep, or a forged one) is checked once rather than on every roster. */
-const verdicts = new WeakMap<object, Map<string, boolean>>();
-
-function verdictsFor(wasm: object): Map<string, boolean> {
-	let known = verdicts.get(wasm);
-	if (!known) {
-		known = new Map();
-		verdicts.set(wasm, known);
-	}
-	return known;
-}
-
-/**
- * Judge a gossiped roster before it is merged. Drops entries that fail Ed25519 verification or
- * violate the TOFU id->key binding (Item A), drops records whose signature fails, and gates brand-new
- * devices on a record under a key this device trusts (docs/p2p-sync-revocation-hardening.md, "Group
- * admission key"). A new device that isn't admitted is let in until admission is required, and then
- * waits. Without `roster_verify` the roster passes unchecked until either flag is on, then it is
- * refused. Null when the roster can't be parsed or is refused.
- */
-export async function judgeRosterEnvelope(
-	opts: Pick<RosterSyncOptions, "roster" | "fetchLocalRoster" | "wasm" | "fetchAdmission">,
-	rosterJson: string,
-	local?: RosterPayload,
-	require: { signatures?: boolean; admission?: boolean } = {
-		signatures: flags.rosterRequireSignatures,
-		admission: flags.rosterRequireAdmission,
-	},
-): Promise<RosterJudgement | null> {
-	let remote: RosterPayload;
-	try {
-		remote = decodeRoster(rosterJson);
-	} catch {
-		return null;
-	}
-	const rosterVerify = opts.wasm.roster_verify;
-	if (!rosterVerify) {
-		return require.signatures || require.admission ? null : { roster: rosterJson, waiting: [] };
-	}
-	const verify = async (key: string, message: string, sig: string) => {
-		try {
-			return Boolean(await rosterVerify(key, message, sig));
-		} catch {
-			return false; // a verification error is a failed signature: fail closed
-		}
-	};
-	const current = local ?? (await currentRoster(opts));
-	const valid = new Set<RosterEntry>(); // valid self-signature (keyed by object identity)
-	for (const entry of remote.devices) {
-		if (
-			entry.sigKey &&
-			entry.sig &&
-			(await verify(entry.sigKey, canonicalRosterEntry(entry), entry.sig))
-		)
-			valid.add(entry);
-	}
-	// Records already stored were judged when they arrived; only new ones are checked here, and each
-	// signature only once. A check that throws is a failure this time, and isn't remembered.
-	const held = current.records ?? [];
-	const heldIds = new Set(held.map(recordId));
-	const known = verdictsFor(opts.wasm);
-	const arriving: AdmissionRecord[] = [];
-	let checks = 0;
-	for (const record of remote.records ?? []) {
-		if (heldIds.has(recordId(record))) continue;
-		const { key, message } = recordMessage(record);
-		const id = JSON.stringify([key, message, record.sig]);
-		let ok = known.get(id);
-		if (ok === undefined) {
-			if (++checks > CHECKS_PER_ROSTER) continue;
-			try {
-				ok = Boolean(await rosterVerify(key, message, record.sig));
-				if (known.size >= VERDICTS_KEPT) known.delete(known.keys().next().value as string);
-				known.set(id, ok);
-			} catch {
-				ok = false;
-			}
-		}
-		if (ok) arriving.push(record);
-	}
-	const records = [...held, ...arriving];
-	const state = (await opts.fetchAdmission?.()) ?? null;
-	const trusted = trustedKeys(state?.key ?? null, records);
-	const { roster, waiting } = splitRemoteRoster(
-		current,
-		{ ...remote, records: [] },
-		(entry) => valid.has(entry),
-		(entry) => admits(entry, records, trusted),
-		require,
-	);
-	const devices = [...current.devices, ...roster.devices];
-	const kept = keepRecords(held, arriving, devices, state);
-	// A device on a revoked key lives only while a kept record names it. One this device keeps no
-	// record for (a re-added device, admitted under a key this device doesn't trust or by an older
-	// version) waits where it can be seen, let in or removed, instead of vanishing at the merge.
-	const revoked: RosterPayload = {
-		...current,
-		revokedKeys: [...(current.revokedKeys ?? []), ...(remote.revokedKeys ?? [])],
-	};
-	const tombstoned = new Set([...current.revoked, ...remote.revoked].map((t) => t.id));
-	const waitingIds = new Set(waiting.map((e) => e.id));
-	const stranded = [...new Map(devices.map((d) => [d.id, d])).values()].filter(
-		(d) =>
-			!tombstoned.has(d.id) &&
-			!waitingIds.has(d.id) &&
-			carriesRevokedKey(revoked, d) &&
-			!named(d, kept),
-	);
-	const { records: _unjudged, ...rest } = roster;
-	const at = Date.now();
-	// Records under a key this device's own records already use come first: junk under keys made up
-	// for the purpose can't crowd the real one out of a waiting device's few.
-	const heldKeys = new Set(held.flatMap((r) => (r.kind === "admit" ? [r.key] : [r.from, r.to])));
-	const familiar = (r: AdmissionRecord) => heldKeys.has(r.kind === "admit" ? r.key : r.from);
-	return {
-		roster: encodeRoster(kept.length > 0 ? { ...rest, records: kept } : rest),
-		waiting: [...waiting, ...stranded].map((entry) => ({
-			entry,
-			records: records
-				.filter((r) => named(entry, [r]))
-				.sort((a, b) => Number(familiar(b)) - Number(familiar(a)))
-				.slice(0, WAITING_RECORDS),
-			at,
-		})),
-	};
-}
-
-/** `judgeRosterEnvelope`, just the roster to merge: what a host checks a roster with. */
-export async function verifyRosterEnvelope(
-	opts: Pick<RosterSyncOptions, "roster" | "fetchLocalRoster" | "wasm" | "fetchAdmission">,
-	rosterJson: string,
-	local?: RosterPayload,
-): Promise<string | null> {
-	return (await judgeRosterEnvelope(opts, rosterJson, local))?.roster ?? null;
-}
-
 interface AuthedPeer {
 	channel: Channel;
 	sessionId: number;
 	/** Wall-clock of the last received envelope; drives stale reaping. */
 	lastSeen: number;
-	/** Reap: stop the receive loop and tear down the transport. */
+	/** Reap: stop the receive loop, tear down the transport and drop its Noise session, once. */
 	close: () => void;
 	/** Send one message once the last is out: two at once would interleave their Noise frames. */
 	send: (json: string) => Promise<void>;
@@ -310,8 +161,30 @@ type Reapable = Pick<AuthedPeer, "lastSeen" | "close">;
 // treat one silent for several ticks as gone.
 const STALE_MS = 5 * REBROADCAST_MS;
 
+/** The hearings of one session: who it hears out, and those it is hearing, ended with it. */
+interface Hearing {
+	policy: Hearings;
+	pushWaiting: NonNullable<RosterSyncOptions["pushWaiting"]>;
+	strangers: Set<Stranger>;
+	stopped: boolean;
+}
+
+/** None on a host that couldn't keep a device waiting or check it, and none over a local link: the
+ * desktop app's link carries no vault, and it has one identity for all of them, so a browser syncing
+ * another vault there would be kept waiting in this one, where it can never be let in. */
+function hearingFor(opts: RosterSyncOptions): Hearing | null {
+	if (opts.peerSource || !opts.pushWaiting || !opts.wasm.roster_verify) return null;
+	return {
+		policy: hearings({ isDeclined: opts.isDeclined, log: opts.hearingLog }),
+		pushWaiting: opts.pushWaiting,
+		strangers: new Set(),
+		stopped: false,
+	};
+}
+
 export async function startRosterSync(opts: RosterSyncOptions): Promise<MeshSession> {
 	const peers = new Map<string, AuthedPeer>();
+	const hearing = hearingFor(opts);
 	let timer: ReturnType<typeof setInterval> | undefined;
 	const session = await startMeshSession({
 		relayUrl: opts.relayUrl,
@@ -322,11 +195,18 @@ export async function startRosterSync(opts: RosterSyncOptions): Promise<MeshSess
 		report: opts.report,
 		epochRooms: true, // rotate the (long-lived, high-traffic) sync room per epoch
 		peerSource: opts.peerSource,
-		onPeer: (peer) => syncPeer(opts, peer, peers),
+		join: opts.join,
+		onPeer: (peer) => syncPeer(opts, peer, peers, hearing),
 		onStop: () => {
 			if (timer) clearInterval(timer);
 			for (const peer of peers.values()) peer.close();
 			peers.clear();
+			// A hearing ends with its session, and what it heard isn't kept.
+			if (hearing) {
+				hearing.stopped = true;
+				hearing.policy.stop();
+				for (const s of hearing.strangers) s.close();
+			}
 		},
 	});
 	timer = setInterval(() => {
@@ -357,7 +237,8 @@ export function reapRevoked(
 }
 
 /** Send every authenticated peer our envelope if it changed since it last got one, and a
- * heartbeat if not (closed channels no-op). */
+ * heartbeat if not (closed channels no-op). A peer whose send fails is let go, so it can connect
+ * again, and the others still get theirs. */
 async function broadcast(opts: RosterSyncOptions, peers: Map<string, AuthedPeer>): Promise<void> {
 	if (peers.size === 0) return;
 	// Enforce revocation on the live session before sending: a device revoked since the session
@@ -368,13 +249,19 @@ async function broadcast(opts: RosterSyncOptions, peers: Map<string, AuthedPeer>
 	// one (desktop, mobile) and a merge that changed the vault for the other peers.
 	const envelope = await localEnvelope(opts);
 	const now = Date.now();
-	for (const peer of peers.values()) {
+	for (const [pub, peer] of [...peers]) {
 		const whole = peer.lastSent !== envelope || now - peer.lastFullAt >= FULL_RESEND_MS;
 		if (whole) {
 			peer.lastSent = envelope;
 			peer.lastFullAt = now;
 		}
-		await peer.send(whole ? envelope : HEARTBEAT);
+		try {
+			await peer.send(whole ? envelope : HEARTBEAT);
+		} catch (e) {
+			opts.report(`sending to ${pub.slice(0, 8)} failed, dropping: ${String(e)}`);
+			peer.close();
+			if (peers.get(pub) === peer) peers.delete(pub);
+		}
 	}
 }
 
@@ -397,29 +284,49 @@ async function syncPeer(
 	opts: RosterSyncOptions,
 	peer: PeerSession,
 	peers: Map<string, AuthedPeer>,
+	hearing: Hearing | null,
 ): Promise<void> {
 	const { channel } = peer;
 	const { wasm } = opts;
-	const authed = await authenticatePeer(
-		opts.peerSource ? { ...opts, skipPeer: undefined } : opts,
-		peer,
-	);
+	const authOpts = opts.peerSource ? { ...opts, skipPeer: undefined } : opts;
+	const authed = hearing
+		? await authenticateOrHear(authOpts, peer, hearing.policy)
+		: await authenticateMember(authOpts, peer);
 	if (!authed) return;
+	if (authed.kind === "stranger") {
+		if (!hearing) return;
+		hearing.strangers.add(authed);
+		try {
+			await hear(
+				{ ...opts, pushWaiting: hearing.pushWaiting, stopped: () => hearing.stopped },
+				authed,
+				hearing.policy,
+			);
+		} finally {
+			hearing.strangers.delete(authed);
+		}
+		return;
+	}
 	const { peerPub } = authed;
-	opts.onAuthenticated?.(peerPub, peer.remotePubkey);
 	const sess = { sessionId: authed.sessionId };
 	let wakeAbort: (() => void) | null = null;
 	const aborted = new Promise<null>((resolve) => {
 		wakeAbort = () => resolve(null);
 	});
 	let sendTail: Promise<void> = Promise.resolve();
+	let closed = false;
 	const entry: AuthedPeer = {
 		channel,
 		sessionId: sess.sessionId,
 		lastSeen: Date.now(),
+		// Its Noise session goes with it: the host keeps a bounded number, the oldest going first, and
+		// one left open would in time push out a live peer's.
 		close: () => {
+			if (closed) return;
+			closed = true;
 			wakeAbort?.();
 			peer.close();
+			void Promise.resolve(wasm.handshake_close?.(sess.sessionId)).catch(() => {});
 		},
 		send: (json) => {
 			const run = sendTail.then(() => sendSecure(channel, wasm, sess.sessionId, json));
@@ -429,13 +336,37 @@ async function syncPeer(
 		lastSent: null,
 		lastFullAt: 0,
 	};
+	// A peer that connects again replaces the one before, which nothing would reap.
+	peers.get(peerPub)?.close();
 	peers.set(peerPub, entry);
 	peer.onGone?.(() => {
 		if (peers.get(peerPub) === entry) peers.delete(peerPub);
 		entry.close();
 	});
-	opts.report(`synced with ${peerPub.slice(0, 8)} ✅`);
 
+	try {
+		await receive(opts, peer, peerPub, entry, aborted, peers);
+	} catch (e) {
+		opts.report(`sync with ${peerPub.slice(0, 8)} failed, dropping: ${String(e)}`);
+	} finally {
+		// However its loop ended, the peer goes, and its Noise session with it.
+		if (peers.get(peerPub) === entry) peers.delete(peerPub);
+		entry.close();
+	}
+}
+
+/** Send a member peer our envelope, then merge what it sends until it goes. */
+async function receive(
+	opts: RosterSyncOptions,
+	peer: PeerSession,
+	peerPub: string,
+	entry: AuthedPeer,
+	aborted: Promise<null>,
+	peers: Map<string, AuthedPeer>,
+): Promise<void> {
+	const { wasm } = opts;
+	const { channel } = entry;
+	const sess = { sessionId: entry.sessionId };
 	const first = await localEnvelope(opts);
 	entry.lastSent = first;
 	entry.lastFullAt = Date.now();
@@ -443,6 +374,7 @@ async function syncPeer(
 	// Race each frame's (unbounded) receive against reaping, so a dropped peer's loop exits
 	// instead of leaking a pending recv() forever (relay channels have no close event).
 	const recvFrame = () => Promise.race([channel.recv(), aborted]);
+	let proven = false;
 	for (;;) {
 		// recvSecure reassembles an envelope that spans multiple Noise frames (large vault).
 		const envelope = await recvSecure(recvFrame, wasm, sess.sessionId);
@@ -450,10 +382,13 @@ async function syncPeer(
 		entry.lastSeen = Date.now();
 		// Refuse inbound from a peer revoked since the handshake: don't apply its data.
 		const roster = await currentRoster(opts);
-		if (!inRoster(roster, peerPub)) {
-			entry.close();
-			peers.delete(peerPub);
-			break;
+		if (!inRoster(roster, peerPub)) break;
+		// Only now does it count as synced: a device that holds this one in no roster only hears it
+		// out, and sends nothing.
+		if (!proven) {
+			proven = true;
+			opts.onAuthenticated?.(peerPub, peer.remotePubkey);
+			opts.report(`synced with ${peerPub.slice(0, 8)} ✅`);
 		}
 		try {
 			// Asked for everything again: the next tick sends the whole envelope.

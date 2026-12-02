@@ -5,7 +5,12 @@ import { cn } from "./utils";
 /** A segmented control: a subtle track with the active choice raised as a card. */
 export function Segmented({ children, className }: { children: ReactNode; className?: string }) {
 	return (
-		<div className={cn("flex gap-2 p-1 rounded-lg bg-muted/40 border border-border/50", className)}>
+		<div
+			className={cn(
+				"flex gap-2 p-1 rounded-lg bg-muted/40 border border-border/50 text-large:flex-wrap",
+				className,
+			)}
+		>
 			{children}
 		</div>
 	);
@@ -40,7 +45,9 @@ export function SegmentedTab({
 			disabled={disabled}
 			aria-pressed={active}
 			className={cn(
-				"flex-1 px-2 py-2 text-sm leading-tight text-center rounded-md border transition-all disabled:opacity-50",
+				// With large text a tab is as wide as its label, so one that doesn't fit takes the next
+				// line instead of running past the edge.
+				"flex-1 text-large:flex-auto px-2 py-2 text-sm leading-tight text-center rounded-md border transition-all disabled:opacity-50",
 				active
 					? "bg-card text-foreground shadow-sm border-border/50"
 					: "border-transparent text-muted-foreground hover:text-foreground",

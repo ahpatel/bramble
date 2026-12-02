@@ -26,7 +26,7 @@ export interface SecureWasm {
 // One frame of a multi-frame message. Sent as JSON; the leading '{' distinguishes it
 // from a legacy single-frame message, whose body is a raw base64 ciphertext (the
 // base64 alphabet never begins with '{'). Kept terse since it rides every frame.
-interface Frame {
+export interface Frame {
 	/** 0-based index within the message. */
 	i: number;
 	/** total frame count. */
@@ -54,7 +54,8 @@ export function chunkUtf8(str: string, maxBytes: number): string[] {
 	return parts;
 }
 
-function parseFrame(raw: string): Frame | null {
+/** A frame of a multi-frame message, or null for a legacy single-frame one. */
+export function parseFrame(raw: string): Frame | null {
 	if (raw.charCodeAt(0) !== 0x7b /* { */) return null; // legacy raw-ciphertext frame
 	try {
 		const o = JSON.parse(raw) as Partial<Frame>;

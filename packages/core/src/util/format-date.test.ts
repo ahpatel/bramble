@@ -1,6 +1,12 @@
 import { i18n } from "@lingui/core";
 import { beforeAll, describe, expect, it } from "vitest";
-import { formatAgo, formatIn } from "./format-date";
+import {
+	formatAgo,
+	formatDate,
+	formatDateTime,
+	formatDateTimeExact,
+	formatIn,
+} from "./format-date";
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -59,5 +65,30 @@ describe("formatAgo", () => {
 
 	it("calls anything under a minute now", () => {
 		expect(formatAgo(now - 59_000, now)).toBe("now");
+	});
+});
+
+describe("a value no date can be", () => {
+	beforeAll(() => {
+		i18n.loadAndActivate({ locale: "en", messages: {} });
+	});
+
+	// Dates come from other devices' rosters: one past what a Date holds must not throw mid-render.
+	it("formats as nothing, never a throw", () => {
+		const soon = "soon" as unknown as number;
+		for (const bad of [9e15, Number.NaN, Number.POSITIVE_INFINITY, soon]) {
+			expect(formatDate(bad)).toBe("");
+			expect(formatDateTime(bad)).toBe("");
+			expect(formatDateTimeExact(bad)).toBe("");
+		}
+		for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, soon]) {
+			expect(formatAgo(bad)).toBe("");
+			expect(formatIn(bad)).toBe("");
+		}
+		expect(formatDate(new Date(Number.NaN))).toBe("");
+	});
+
+	it("still formats the last date a Date holds", () => {
+		expect(formatDate(8.64e15)).not.toBe("");
 	});
 });

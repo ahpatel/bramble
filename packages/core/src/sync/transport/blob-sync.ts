@@ -23,7 +23,7 @@ import { liveFiles } from "../vault-merge";
 import type { Channel } from "./channel";
 import type { PeerSession } from "./mesh";
 import type { NostrWasm } from "./nostr-signer";
-import { authenticatePeer, currentRoster, inRoster, type RosterHandshakeWasm } from "./peer-auth";
+import { authenticateMember, currentRoster, inRoster, type RosterHandshakeWasm } from "./peer-auth";
 import { type MeshSession, type PeerSource, startMeshSession } from "./peer-session";
 import { recvSecure, sendSecure } from "./secure-channel";
 
@@ -370,7 +370,8 @@ export async function startBlobSync(opts: BlobSyncOptions): Promise<BlobSyncSess
 	const onPeer = async (peerSession: PeerSession, path: number) => {
 		// Path 0 is the relay mesh when there is one; local paths never skip.
 		const viaRelay = opts.relay !== false && path === 0;
-		const authed = await authenticatePeer(
+		// Members only: a device the roster doesn't hold is never heard out over a file session.
+		const authed = await authenticateMember(
 			viaRelay ? opts : { ...opts, skipPeer: undefined },
 			peerSession,
 		);
@@ -385,6 +386,7 @@ export async function startBlobSync(opts: BlobSyncOptions): Promise<BlobSyncSess
 		const aborted = new Promise<null>((resolve) => {
 			wakeAbort = () => resolve(null);
 		});
+		let closed = false;
 		const peer: BlobPeer = {
 			key,
 			pub: peerPub,
@@ -402,6 +404,10 @@ export async function startBlobSync(opts: BlobSyncOptions): Promise<BlobSyncSess
 				peerSession.close();
 				if (peers.get(key) === peer) peers.delete(key);
 				if (active?.peer === peer) active.settle?.(false);
+				// Its Noise session goes with it: the host keeps a bounded number, the oldest first.
+				if (closed) return;
+				closed = true;
+				void Promise.resolve(opts.wasm.handshake_close?.(sessionId)).catch(() => {});
 			},
 		};
 		// A reconnect over the same path supersedes; the other path, if any, is left alone.

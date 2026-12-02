@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "./fixtures";
 import { addLogin, backgroundWorker, createVault, openPopup } from "./helpers";
+import { setTextSize } from "./text-size-walk";
 
 // The What's new card in the real build (docs/whats-new.md): the notes bundled for the manifest's
 // version, a fresh install that never sees them, Read more, and one card per popup open.
@@ -76,4 +77,34 @@ test("an update shows what's new once, and the next card waits for the next open
 	await openPopup(next, extensionId);
 	await expect(next.getByText(/Say something nice/)).toBeVisible();
 	await expect(next.getByText(/What's new in/)).toHaveCount(0);
+});
+
+test("at a large text size the card keeps its height, with its buttons inside it", async ({
+	context,
+	extensionId,
+}) => {
+	const page = await context.newPage();
+	await createVault(page, extensionId);
+	const sw = await backgroundWorker(context);
+	const version = await sw.evaluate(() => chrome.runtime.getManifest().version);
+	test.skip(
+		notesVersion !== version,
+		`the committed notes are for ${notesVersion}, not ${version}`,
+	);
+
+	await sw.evaluate(() => chrome.storage.local.set({ "pref.whatsNew": { seen: "1.0.0" } }));
+	const popup = await context.newPage();
+	await popup.setViewportSize({ width: 500, height: 550 });
+	await openPopup(popup, extensionId);
+	await expect(popup.getByText(`What's new in ${version}`)).toBeVisible();
+	// Above the default size the screen scrolls as one, and the card must not be squeezed to fit.
+	await setTextSize(popup, 2);
+	const card = popup.locator("div.rounded-lg", { has: popup.getByText(/What's new in/) }).last();
+	const readMore = popup.getByRole("link", { name: /Read more/ });
+	await readMore.scrollIntoViewIfNeeded();
+	const box = await card.boundingBox();
+	const link = await readMore.boundingBox();
+	expect(box && link).toBeTruthy();
+	if (!box || !link) return;
+	expect(link.y + link.height).toBeLessThanOrEqual(box.y + box.height);
 });

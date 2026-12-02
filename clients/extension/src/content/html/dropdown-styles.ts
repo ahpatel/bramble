@@ -39,7 +39,7 @@ export const dropdownStyles = html`
 					0 20px 48px -22px rgba(0, 0, 0, 0.38),
 					0 3px 10px rgba(0, 0, 0, 0.06);
 				font-family: var(--tp-font);
-				font-size: 13px;
+				font-size: calc(13px * var(--tp-text-scale, 1));
 				color: var(--tp-foreground);
 				text-align: left;
 				letter-spacing: normal;
@@ -48,7 +48,7 @@ export const dropdownStyles = html`
 				text-indent: 0;
 				/* The content script lowers this to the larger viewport gap; 380px is the design cap
 				   and the value used when no position has been written yet. */
-				max-height: var(--tp-max-height, 380px);
+				max-height: var(--tp-max-height, calc(380px * var(--tp-text-scale, 1)));
 				overflow-y: auto;
 				overscroll-behavior: contain;
 				margin: 0;
@@ -100,7 +100,7 @@ export const dropdownStyles = html`
 				display: flex;
 				align-items: center;
 				justify-content: center;
-				font-size: 15px;
+				font-size: calc(15px * var(--tp-text-scale, 1));
 				font-weight: 700;
 				color: var(--tp-muted);
 				background: color-mix(in oklab, var(--tp-foreground) 8%, transparent);
@@ -118,7 +118,7 @@ export const dropdownStyles = html`
 			}
 			.tp-name {
 				font-weight: 600;
-				font-size: 15px;
+				font-size: calc(15px * var(--tp-text-scale, 1));
 				white-space: nowrap;
 				overflow: hidden;
 				text-overflow: ellipsis;
@@ -137,7 +137,7 @@ export const dropdownStyles = html`
 			}
 			.tp-user {
 				color: var(--tp-muted);
-				font-size: 13px;
+				font-size: calc(13px * var(--tp-text-scale, 1));
 				white-space: nowrap;
 				overflow: hidden;
 				text-overflow: ellipsis;
@@ -146,7 +146,7 @@ export const dropdownStyles = html`
 				unicode-bidi: plaintext;
 			}
 			.tp-badge {
-				font-size: 11px;
+				font-size: calc(11px * var(--tp-text-scale, 1));
 				font-weight: 500;
 				letter-spacing: 0.2px;
 				padding: 3px 8px;
@@ -270,7 +270,7 @@ export const dropdownStyles = html`
 				background: none;
 				color: var(--tp-muted);
 				font: inherit;
-				font-size: 12px;
+				font-size: calc(12px * var(--tp-text-scale, 1));
 				text-align: left;
 				cursor: pointer;
 				-webkit-tap-highlight-color: transparent;
@@ -290,7 +290,7 @@ export const dropdownStyles = html`
 			}
 			.tp-suggest-pw {
 				font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
-				font-size: 14px;
+				font-size: calc(14px * var(--tp-text-scale, 1));
 				letter-spacing: 0.5px;
 			}
 			/* The note under a capped list. Not a row: no hover, no key target. */
@@ -342,10 +342,10 @@ export const dropdownStyles = html`
 				gap: 0;
 			}
 			.tp-text-compact .tp-name {
-				font-size: 13.5px;
+				font-size: calc(13.5px * var(--tp-text-scale, 1));
 			}
 			.tp-text-compact .tp-user {
-				font-size: 12px;
+				font-size: calc(12px * var(--tp-text-scale, 1));
 				margin: 0;
 				min-width: 0;
 			}

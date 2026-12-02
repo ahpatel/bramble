@@ -1,6 +1,6 @@
 import { rmSync } from "node:fs";
 import { chromium } from "@playwright/test";
-import { launchExtensionContext } from "../extension/fixtures";
+import { launchExtensionContext, olderExtension } from "../extension/fixtures";
 import { optionsUrl } from "../extension/helpers";
 import { type Peer, pairWithPhone, test, timeEdit } from "./fixtures";
 
@@ -23,9 +23,9 @@ async function bothWays(browser: Parameters<typeof pairWithPhone>[0], phone: Pee
 }
 
 test("an older extension and the current app keep each other in step", async ({ mobile }) => {
-	const oldBuild = process.env.BRAMBLE_OLD_EXTENSION;
-	test.skip(!oldBuild, "needs BRAMBLE_OLD_EXTENSION, an older extension build");
-	const older = await launchExtensionContext(undefined, oldBuild);
+	const old = olderExtension();
+	test.skip(!old.path, old.why);
+	const older = await launchExtensionContext(undefined, old.path ?? undefined);
 	try {
 		const page = await older.context.newPage();
 		await page.goto(optionsUrl(older.extensionId));

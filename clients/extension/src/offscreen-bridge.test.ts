@@ -44,6 +44,20 @@ describe("the Chrome bridge's merges", () => {
 		await expect(h.bridge!.pushRemotePayload("A", "{}")).rejects.toThrow("merge failed");
 	});
 
+	it("say when this device's admission state couldn't be read, rather than that it has no key", async () => {
+		// With no key, a hearing keeps every record a stranger sends, to check once the password is
+		// typed: a read that failed on a device with a key must keep nothing instead.
+		h.answer = { ok: false, error: "storage unavailable" };
+		await expect(h.bridge!.fetchAdmission!("A")).rejects.toThrow("storage unavailable");
+		h.answer = undefined;
+		await expect(h.bridge!.fetchAdmission!("A")).rejects.toThrow();
+		h.answer = { ok: true, data: null };
+		await expect(h.bridge!.fetchAdmission!("A")).resolves.toBeNull();
+		const state = { slotId: "s", key: "K", previous: [] };
+		h.answer = { ok: true, data: state };
+		await expect(h.bridge!.fetchAdmission!("A")).resolves.toEqual(state);
+	});
+
 	it("resolve when it merged, or had nothing to merge into", async () => {
 		h.answer = { ok: true, data: true };
 		await expect(h.bridge!.pushRemotePayload("A", "{}")).resolves.toBeUndefined();

@@ -18,6 +18,7 @@ import { onTeardown } from "./lifecycle";
 import { type MenuCollapse, startMenuCollapse } from "./menu-collapse";
 import { flipsAbove, maxMenuHeight, pickerWidth } from "./placement";
 import { type DropdownSkin, skinKey } from "./skin";
+import { applyTextScale, currentTextScale, textScaleIn, watchTextScale } from "./text-scale";
 import type { MatchSummary } from "./types";
 
 // The autofill picker: an extension-origin iframe (primary) with a closed-shadow COEP fallback,
@@ -240,7 +241,7 @@ function computePlacement(
 	height: number,
 	offset: { x: number; y: number } = { x: window.scrollX, y: window.scrollY },
 ): { x: number; y: number; width: number; above: boolean; maxHeight: number } {
-	const width = pickerWidth(rect.width, pickerCompact, window.innerWidth);
+	const width = pickerWidth(rect.width, pickerCompact, window.innerWidth, currentTextScale());
 	// Keep the menu inside the viewport even when the field itself is wider (200% zoom on a
 	// narrow screen): clamp the left edge after the width is known. `offset` maps a viewport
 	// point to the host's containing block (host-offset.ts), which is not the document when the
@@ -479,6 +480,8 @@ function mountDropdown(
 	// Box styling lives on the inner .tp-dropdown (not :host) so the host page's
 	// CSS reset can't reach it across the shadow boundary.
 	shadow.innerHTML = `${dropdownStyles}<div class="tp-dropdown${animate ? " tp-animate" : ""}" role="listbox" aria-label="${t("autofillOpenMenu")}">${bodyHtml}</div>`;
+	watchTextScale();
+	applyTextScale(shadow, shadow.querySelector(".tp-dropdown") as HTMLElement);
 	const listEl = shadow.querySelector<HTMLElement>(".tp-dropdown");
 	if (listEl?.querySelector(".tp-more")) listEl.setAttribute("aria-describedby", "tp-more-note");
 	dropdownShadow = shadow;
@@ -653,6 +656,7 @@ type IframeRender =
 // injection has no runtime URL, so it goes straight to the shadow renderer.
 let uiMode: "probe" | "iframe" | "shadow" = AUTOFILL_UI_URL ? "probe" : "shadow";
 let iframeHostEl: HTMLElement | null = null;
+let iframeShadow: ShadowRoot | null = null;
 let iframeEl: HTMLIFrameElement | null = null;
 let iframeReady = false;
 let pendingRender: IframeRender | null = null;
@@ -711,6 +715,7 @@ function destroyIframeHost(): void {
 		iframeHostEl.remove();
 		iframeHostEl = null;
 	}
+	iframeShadow = null;
 	iframeEl = null;
 	iframeReady = false;
 	closeUiPort();
@@ -725,7 +730,9 @@ function destroyIframeHost(): void {
 /** Create the iframe host (closed-shadow wrapper around the extension-origin iframe), or un-hide it if it exists. */
 function ensureIframeHost(): void {
 	if (!AUTOFILL_UI_URL) return;
+	watchTextScale();
 	if (iframeHostEl) {
+		if (iframeShadow) textScaleIn(iframeShadow);
 		if (iframeHostEl.style.display === "none") markPickerMoved();
 		iframeHostEl.style.display = "block";
 		return;
@@ -746,6 +753,8 @@ function ensureIframeHost(): void {
 		"display: block; width: 100%; height: 0; border: 0; margin: 0; background: transparent; color-scheme: light dark;";
 	shadow.appendChild(frame);
 	document.body.appendChild(host);
+	iframeShadow = shadow;
+	textScaleIn(shadow);
 	iframeHostEl = host;
 	iframeEl = frame;
 	iframeReady = false;
@@ -1010,7 +1019,8 @@ function onUiMessage(e: MessageEvent): void {
 			break;
 		case "UI_RESIZE":
 			if (iframeEl) {
-				pickerHeight = Math.max(0, Math.min(400, Number(msg.height) || 0));
+				const most = 400 * currentTextScale();
+				pickerHeight = Math.max(0, Math.min(most, Number(msg.height) || 0));
 				iframeEl.style.height = `${pickerHeight}px`;
 				// The height is what tells us whether the menu fits below the field. Re-place it now
 				// that the real height is known (the first placement ran while the iframe was 0 tall).

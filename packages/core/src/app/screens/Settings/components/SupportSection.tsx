@@ -71,10 +71,10 @@ const WALLETS: Wallet[] = [
 
 const isConfigured = (address: string) => !address.startsWith("REPLACE_WITH_");
 
-// text-[10px] must sit on the button: the base `button { font-size }` (theme.css) beats an inherited size.
+// text-2xs must sit on the button: the base `button { font-size }` (theme.css) beats an inherited size.
 const toggleBtn = (active: boolean) =>
 	cn(
-		"rounded px-2 py-0.5 text-[10px] leading-none transition-colors",
+		"rounded px-2 py-0.5 text-2xs leading-none transition-colors",
 		active ? "bg-primary/10 text-foreground" : "text-muted-foreground hover:text-foreground",
 	);
 
@@ -107,7 +107,7 @@ function WalletCard({ wallet }: { wallet: Wallet }) {
 			</div>
 
 			{wallet.methods.length > 1 && (
-				<div className="flex rounded-md border border-border p-0.5">
+				<div className="flex flex-wrap justify-center max-w-full rounded-md border border-border p-0.5">
 					{wallet.methods.map((m, i) => (
 						<Button
 							key={m.label}
@@ -124,7 +124,7 @@ function WalletCard({ wallet }: { wallet: Wallet }) {
 					))}
 				</div>
 			)}
-			<p className="break-all text-center font-mono text-[11px] text-muted-foreground">
+			<p className="break-all text-center font-mono text-[0.6875rem] text-muted-foreground">
 				{method.address}
 			</p>
 			<Button
@@ -185,10 +185,18 @@ export function SupportSection() {
 					<Trans>Donate on Ko-fi</Trans>
 				</a>
 			)}
-			<div className={cn("grid gap-3", wallets.length > 1 ? "grid-cols-2" : "mx-auto max-w-xs")}>
-				{wallets.map((w) => (
-					<WalletCard key={w.name} wallet={w} />
-				))}
+			{/* One card per line once large text leaves two too narrow. */}
+			<div className="@container">
+				<div
+					className={cn(
+						"grid gap-3",
+						wallets.length > 1 ? "grid-cols-2 @max-[18rem]:grid-cols-1" : "mx-auto max-w-xs",
+					)}
+				>
+					{wallets.map((w) => (
+						<WalletCard key={w.name} wallet={w} />
+					))}
+				</div>
 			</div>
 			{asks && (
 				<Row

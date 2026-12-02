@@ -142,13 +142,14 @@ export function EntryForm({
 							<CustomFieldsEditor />
 						</div>
 
-						<div className="shrink-0 px-5 py-3 bg-muted/30 border-t border-border/50 flex items-center justify-between gap-3">
+						{/* With large text the buttons share the width, or take a line each. */}
+						<div className="shrink-0 px-5 py-3 bg-muted/30 border-t border-border/50 flex flex-wrap items-center justify-between gap-3">
 							<Button
 								variant="secondary"
 								size="none"
 								onClick={onBack}
 								disabled={busy}
-								className="px-4 py-2 text-sm hover:bg-background/50 hover:border-border"
+								className="px-4 py-2 text-sm hover:bg-background/50 hover:border-border text-large:grow"
 							>
 								<Trans>Cancel</Trans>
 							</Button>
@@ -167,7 +168,13 @@ export function EntryForm({
 									)}
 								</p>
 							)}
-							<Button type="submit" variant="primary" size="md" disabled={busy}>
+							<Button
+								type="submit"
+								variant="primary"
+								size="md"
+								disabled={busy}
+								className="text-large:grow"
+							>
 								{busy ? t`Saving…` : label}
 							</Button>
 						</div>

@@ -669,6 +669,28 @@ new entry point into `scoreSignupForm`, not a new row in an existing menu. This
 is why Phase 4 is the largest phase despite being the smallest amount of network
 code.
 
+### Which email boxes get the row
+
+An empty email box gets the row when a provider is set and either test passes
+(`shouldSuggestAlias`, `content/signup-detect.ts`):
+
+- **The strict one** (`isOnAccountCreationForm`): the form sets a new password,
+  or asks for the email twice. This is the bar for *hiding* saved logins, where
+  a wrong guess breaks a login.
+- **The loose one** (`saysSignup`): the URL or the page's own buttons, headings
+  or title say sign-up. Enough because the row hides nothing and acts only when
+  clicked, and it is what reaches sign-ups that open with the email alone. Never
+  when the site has a saved login, the form has a current-password box (hidden
+  ones count), the URL is a login route, "forgot password" or "remember me" is
+  near, or the form says subscribe or newsletter. Sign-up wording in links does
+  not count: a login page's way out to sign-up is a link.
+
+The box need not be the login's username. Where a form asks for an email and a
+username, the username box is the login and the email box is no login field, so
+the content script treats a box that passes as a candidate in its own right
+(`isAliasBox`, `content/content.ts`). Typing an address of your own closes the
+row.
+
 ## What the spike measured
 
 `pnpm run spike:aliases` (`scripts/alias-spike.ts`) runs against real accounts.

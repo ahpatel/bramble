@@ -1,6 +1,6 @@
 import { rmSync } from "node:fs";
 import type { Page } from "@playwright/test";
-import { launchExtensionContext } from "../extension/fixtures";
+import { launchExtensionContext, olderExtension } from "../extension/fixtures";
 import { popupUrl } from "../extension/helpers";
 import {
 	createVault,
@@ -8,6 +8,7 @@ import {
 	gotoSync,
 	type Peer,
 	PW,
+	pairingCodeField,
 	pairWithPhone,
 	test,
 	timeEdit,
@@ -16,7 +17,8 @@ import {
 
 // Admission required (docs/p2p-sync-revocation-hardening.md, "Group admission key"): both flags ship
 // on, so the current build is the one under test, in a second browser profile. The cases that need a
-// released build also need BRAMBLE_OLD_EXTENSION, as mixed-versions.spec.ts does.
+// released build from before admission (1.44.0) also need BRAMBLE_OLD_EXTENSION, as
+// mixed-versions.spec.ts does, and skip with any other.
 
 type ExtPeer = Peer & { extensionId: string };
 
@@ -40,7 +42,7 @@ async function inviteWith(page: Page, password: string): Promise<string> {
 		.click();
 	await page.locator('input[type="password"]').first().fill(password);
 	await page.getByRole("button", { name: "Continue", exact: true }).click();
-	const codeField = page.locator("textarea[readonly]");
+	const codeField = pairingCodeField(page);
 	await expect(codeField).toBeVisible();
 	return codeField.inputValue();
 }
@@ -125,11 +127,14 @@ test.describe("with admission required", () => {
 		});
 	});
 
-	/** A released extension, BRAMBLE_OLD_EXTENSION, on its options page. */
+	/** A build from before admission: it adds devices with no record, and proves no password. */
+	const preAdmission = () => olderExtension({ before: "1.45.0" });
+
+	/** That released extension, on its options page. */
 	async function released(): Promise<ExtPeer & { profileDir: string }> {
 		const { context, extensionId, profileDir } = await launchExtensionContext(
 			undefined,
-			process.env.BRAMBLE_OLD_EXTENSION,
+			preAdmission().path ?? undefined,
 		);
 		const page = await context.newPage();
 		await page.goto(`chrome-extension://${extensionId}/options.html`);
@@ -145,7 +150,7 @@ test.describe("with admission required", () => {
 	}
 
 	test("a device added by a released build waits on a flagged device", async ({ ext }) => {
-		test.skip(!process.env.BRAMBLE_OLD_EXTENSION, "needs BRAMBLE_OLD_EXTENSION, a released build");
+		test.skip(!preAdmission().path, preAdmission().why);
 		// Three devices, two pairings and a gossip round: past the suite's three minutes.
 		test.setTimeout(360_000);
 		const inviter = await released();
@@ -170,14 +175,16 @@ test.describe("with admission required", () => {
 			await expect(list.getByText(/is waiting to sync with this device/)).toBeVisible({
 				timeout: 90_000,
 			});
-			await expect(list.getByText(/Added by an older version of Bramble/)).toBeVisible();
+			await expect(
+				list.getByText("Open Bramble on that device and enter your master password there."),
+			).toBeVisible();
 		} finally {
 			await close(inviter, added);
 		}
 	});
 
 	test("a flagged inviter refuses a joiner from a released build", async ({ ext }) => {
-		test.skip(!process.env.BRAMBLE_OLD_EXTENSION, "needs BRAMBLE_OLD_EXTENSION, a released build");
+		test.skip(!preAdmission().path, preAdmission().why);
 		const joiner = await released();
 		try {
 			await createVault(ext.page);

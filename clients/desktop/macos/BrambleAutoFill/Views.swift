@@ -34,7 +34,31 @@ enum Theme {
 	static let destructive = Color(light: 0xC8_1E_1E, dark: 0xF8_71_71)
 }
 
-let sheetWidth: CGFloat = 400
+/// Settings' Text size in the desktop app (docs/display-accessibility.md), which writes it to the
+/// shared container: macOS has no text size of its own to follow. Read when a sheet is built.
+var appTextScale: CGFloat = 1
+
+/// The Text size the app left in `container`, or 1 for System, an unreadable file, or none.
+func readAppTextScale(in container: URL?) -> CGFloat {
+	guard let url = container?.appendingPathComponent("display.json"),
+		let data = try? Data(contentsOf: url),
+		let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+		let scale = json["textScale"] as? Double, scale > 0
+	else { return 1 }
+	return CGFloat(min(scale, 3.5))
+}
+
+extension Font {
+	/// The system font at `size` points at the default text size, times the app's Text size.
+	static func app(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
+		.system(size: size * appTextScale, weight: weight)
+	}
+}
+
+/// Wider for larger text, up to what a sheet over a browser window can take.
+var sheetWidth: CGFloat { 400 * min(appTextScale, 1.6) }
+/// Badges grow at half the rate of the text, as in the app.
+var badgeSize: CGFloat { 32 * (1 + (appTextScale - 1) * 0.5) }
 
 // Decoded once: views redraw on every keystroke.
 private let glyphImage: NSImage? = Data(base64Encoded: brambleGlyphBase64).flatMap { NSImage(data: $0) }
@@ -63,18 +87,18 @@ private struct Header: View {
 		VStack(spacing: 0) {
 			HStack(spacing: 10) {
 				Glyph(size: 22)
-				Text(title).font(.system(size: 15, weight: .semibold)).foregroundColor(Theme.foreground)
+				Text(title).font(.app(15, weight: .semibold)).foregroundColor(Theme.foreground)
 				if let vault {
-					Text(verbatim: "·").font(.system(size: 15)).foregroundColor(Theme.muted.opacity(0.5))
+					Text(verbatim: "·").font(.app(15)).foregroundColor(Theme.muted.opacity(0.5))
 					if others.isEmpty {
-						Text(vault).font(.system(size: 15)).foregroundColor(Theme.muted).lineLimit(1)
+						Text(vault).font(.app(15)).foregroundColor(Theme.muted).lineLimit(1)
 					} else {
 						Menu {
 							ForEach(others, id: \.id) { other in
 								Button(other.name) { onSwitch(other.id) }
 							}
 						} label: {
-							Text(vault).font(.system(size: 15)).lineLimit(1)
+							Text(vault).font(.app(15)).lineLimit(1)
 						}
 						.menuStyle(.borderlessButton)
 						.fixedSize()
@@ -95,7 +119,7 @@ private struct PrimaryButtonStyle: ButtonStyle {
 	var filled = true
 	func makeBody(configuration: Configuration) -> some View {
 		configuration.label
-			.font(.system(size: 13, weight: .semibold))
+			.font(.app(13, weight: .semibold))
 			.frame(maxWidth: .infinity).padding(.vertical, 9)
 			.foregroundColor(filled ? Theme.background : Theme.foreground)
 			.background(filled ? Theme.foreground : Color.clear)
@@ -147,14 +171,16 @@ private struct Row: View {
 	var body: some View {
 		HStack(spacing: 10) {
 			badge
-				.frame(width: 32, height: 32)
+				.frame(width: badgeSize, height: badgeSize)
 				.background(Theme.chip)
 				.clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
 			VStack(alignment: .leading, spacing: 1) {
-				Text(title).font(.system(size: 13, weight: .semibold)).foregroundColor(Theme.foreground)
-					.lineLimit(1)
+				// Larger text wraps rather than cutting a name short.
+				Text(title).font(.app(13, weight: .semibold)).foregroundColor(Theme.foreground)
+					.lineLimit(appTextScale > 1.05 ? nil : 1)
 				if !subtitle.isEmpty {
-					Text(subtitle).font(.system(size: 12)).foregroundColor(Theme.muted).lineLimit(1)
+					Text(subtitle).font(.app(12)).foregroundColor(Theme.muted)
+						.lineLimit(appTextScale > 1.05 ? nil : 1)
 				}
 			}
 			Spacer(minLength: 0)
@@ -226,7 +252,7 @@ struct UnlockView: View {
 					model.showPassword
 						? LocalizedStringKey("Enter your master password")
 						: model.watch ? LocalizedStringKey("Unlock with Apple Watch") : LocalizedStringKey("Unlock with Touch ID"))
-					.font(.system(size: 15, weight: .medium)).foregroundColor(Theme.foreground)
+					.font(.app(15, weight: .medium)).foregroundColor(Theme.foreground)
 				Card {
 					VStack(spacing: 10) {
 						if model.showPassword { passwordForm } else { touchIdWait }
@@ -283,7 +309,7 @@ struct UnlockView: View {
 			.clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
 			.overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(Theme.border, lineWidth: 1))
 			if let error = model.error {
-				Text(error).font(.system(size: 12)).foregroundColor(Theme.destructive)
+				Text(error).font(.app(12)).foregroundColor(Theme.destructive)
 					.frame(maxWidth: .infinity, alignment: .leading)
 					.fixedSize(horizontal: false, vertical: true)
 			}
@@ -405,7 +431,7 @@ struct LoginListView: View {
 			Header(title: "Bramble", vault: vault, others: others, onSwitch: onSwitch, onCancel: onCancel)
 			if all.isEmpty {
 				Text("No logins saved yet. Add one in Bramble.")
-					.font(.system(size: 12)).foregroundColor(Theme.muted).multilineTextAlignment(.center)
+					.font(.app(12)).foregroundColor(Theme.muted).multilineTextAlignment(.center)
 					.padding(28)
 			} else {
 				SearchField(placeholder: String(localized: "Search logins"), query: $query)
@@ -415,7 +441,9 @@ struct LoginListView: View {
 					}
 					.padding(.horizontal, 18).padding(.bottom, 14)
 				}
-				.frame(height: listHeight)
+				// Rows grow with the text, so the list does too, within what fits over a browser
+				// window. Scaled here, in the body, which runs after the sheet has read the size.
+				.frame(height: min(listHeight * appTextScale, 720))
 			}
 		}
 		.frame(width: sheetWidth)
@@ -426,20 +454,20 @@ struct LoginListView: View {
 	private func itemView(_ item: Item) -> some View {
 		switch item {
 		case .label(let text):
-			Text(text).font(.system(size: 11, weight: .medium)).foregroundColor(Theme.muted)
+			Text(text).font(.app(11, weight: .medium)).foregroundColor(Theme.muted)
 				.padding(.top, 10).padding(.bottom, 2)
 		case .login(let cred):
 			Button { onSelect(cred) } label: {
 				Row(
 					badge: AnyView(
-						Text(initials(cred.name)).font(.system(size: 12, weight: .semibold))
+						Text(initials(cred.name)).font(.app(12, weight: .semibold))
 							.foregroundColor(Theme.foreground)),
 					title: cred.name, subtitle: cred.username)
 			}
 			.buttonStyle(.plain)
 		case .showAll(let count):
 			Button { showAll = true } label: {
-				Text("Show all items (\(count) more)").font(.system(size: 12, weight: .medium))
+				Text("Show all items (\(count) more)").font(.app(12, weight: .medium))
 					.foregroundColor(Theme.muted).padding(.vertical, 4).padding(.horizontal, 6)
 			}
 			.buttonStyle(.plain)
@@ -453,7 +481,7 @@ private struct SearchField: View {
 	@Binding var query: String
 	var body: some View {
 		HStack(spacing: 6) {
-			Image(systemName: "magnifyingglass").font(.system(size: 12)).foregroundColor(Theme.muted)
+			Image(systemName: "magnifyingglass").font(.app(12)).foregroundColor(Theme.muted)
 			TextField(placeholder, text: $query).textFieldStyle(.plain).foregroundColor(Theme.foreground)
 			if !query.isEmpty {
 				Button { query = "" } label: {
@@ -487,7 +515,7 @@ struct PasskeyPickerView: View {
 						Button { onSelect(pk) } label: {
 							Row(
 								badge: AnyView(
-									Image(systemName: "person.badge.key.fill").font(.system(size: 13))
+									Image(systemName: "person.badge.key.fill").font(.app(13))
 										.foregroundColor(Theme.foreground)),
 								title: pk.userName.isEmpty ? pk.rpId : pk.userName, subtitle: pk.rpId)
 						}
@@ -496,7 +524,7 @@ struct PasskeyPickerView: View {
 				}
 				.padding(18)
 			}
-			.frame(height: min(CGFloat(choices.count) * 54 + 30, 360))
+			.frame(height: min(min(CGFloat(choices.count) * 54 + 30, 360) * appTextScale, 720))
 		}
 		.frame(width: sheetWidth)
 		.background(Theme.background)
@@ -513,8 +541,8 @@ struct NoticeView: View {
 	var body: some View {
 		VStack(spacing: 14) {
 			Glyph(size: 36).padding(.top, 6)
-			Text(title).font(.system(size: 15, weight: .semibold)).foregroundColor(Theme.foreground)
-			Text(message).font(.system(size: 13)).foregroundColor(Theme.muted)
+			Text(title).font(.app(15, weight: .semibold)).foregroundColor(Theme.foreground)
+			Text(message).font(.app(13)).foregroundColor(Theme.muted)
 				.multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
 			Button("OK", action: onDone).buttonStyle(PrimaryButtonStyle()).keyboardShortcut(.defaultAction)
 		}

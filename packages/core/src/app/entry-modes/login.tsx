@@ -45,6 +45,7 @@ import { OpenWebsiteLink } from "../components/OpenWebsiteLink";
 import { PasswordGeneratorModal } from "../components/PasswordGeneratorModal";
 import { TotpCode } from "../components/TotpCode";
 import { AdvancedDisclosure } from "../components/ui/advanced-disclosure";
+import { breakable } from "../components/ui/breakable";
 import { Button } from "../components/ui/button";
 import { NotesField } from "../components/ui/notes-field";
 import { PasswordStrengthMeter } from "../components/ui/password-strength-meter";
@@ -199,7 +200,7 @@ function LoginFields({ initialBreach }: EntryFieldsProps) {
 			<TextField label={t`Name`} type="text" {...register("name")} />
 
 			<div>
-				<div className="flex items-center justify-between mb-2">
+				<div className="flex flex-wrap items-center justify-between gap-2 mb-2">
 					<span className="block text-sm">
 						<Trans>Websites</Trans>
 					</span>
@@ -207,7 +208,7 @@ function LoginFields({ initialBreach }: EntryFieldsProps) {
 						variant="secondary"
 						size="none"
 						onClick={() => appendUrl({ value: "" })}
-						className="flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-md"
+						className="flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-md whitespace-nowrap"
 					>
 						<Plus className="w-3 h-3" />
 						<Trans>Add URL</Trans>
@@ -583,7 +584,7 @@ function PasswordChangelogField({
 									<DetailValue mono wrap={isRevealed}>
 										{isRevealed ? change.value : "•".repeat(Math.min(change.value.length, 16))}
 									</DetailValue>
-									<span className="block text-[10px] text-muted-foreground tabular-nums">
+									<span className="block text-2xs text-muted-foreground tabular-nums">
 										{t`Replaced ${formatDateTimeExact(change.changedAt)}`}
 									</span>
 								</div>
@@ -705,7 +706,7 @@ function LoginDetail({ entry, copied, copy, passwordReport: report }: EntryDetai
 							>
 								<div className="flex items-center gap-2 text-sm">
 									<Globe className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-									<span className="truncate">{url}</span>
+									<span className="truncate">{breakable(url)}</span>
 								</div>
 							</DetailField.Item>
 						);
@@ -719,7 +720,7 @@ function LoginDetail({ entry, copied, copy, passwordReport: report }: EntryDetai
 				copyName="username"
 				onCopy={() => copy("username", login.username)}
 			>
-				<DetailValue>{login.username || "-"}</DetailValue>
+				<DetailValue>{login.username ? breakable(login.username) : "-"}</DetailValue>
 			</DetailField>
 
 			<div className="space-y-1.5">

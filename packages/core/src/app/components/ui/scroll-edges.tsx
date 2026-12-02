@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { type RefObject, useEffect, useRef, useState } from "react";
+import { reducedMotion } from "../../display";
 
 export interface ScrollEdges {
 	left: boolean;
@@ -76,7 +77,7 @@ export function ScrollEdgeFades({ strip }: { strip: ReturnType<typeof useScrollE
 		if (!el) return;
 		el.scrollBy({
 			left: direction * el.clientWidth * 0.75,
-			behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+			behavior: reducedMotion() ? "auto" : "smooth",
 		});
 	};
 	const buttonClass =

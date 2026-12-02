@@ -1,0 +1,53 @@
+name: Service watch
+# Every hour, for each hosted service (the mailbox and the signalling relay): is it a build of main,
+# set up as its wrangler.jsonc says, with nothing else on Cloudflare seeing its requests, and was
+# every change to it in the last day made by service-deploy.yml?
+# (docs/hosted-service-transparency.md) Each job's summary is its report. A failure here is for the
+# maintainer to explain in public.
+#
+# SERVICE_WATCH_TOKEN is a read-only account-owned token; the doc lists its permissions.
+
+on:
+  schedule:
+    - cron: "41 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read # when service-deploy.yml ran, to place the deploy token's changes
+
+concurrency:
+  group: service-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    name: Check the hosted ${{ matrix.service }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [mailbox, relay]
+    steps:
+      # The script fetches and rebuilds whichever commit is live.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Check
+        env:
+          SERVICE: ${{ matrix.service }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.SERVICE_WATCH_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/service-watch.ts "$SERVICE"

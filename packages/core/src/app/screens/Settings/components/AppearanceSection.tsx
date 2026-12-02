@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import { Languages, Palette, Rows3 } from "lucide-react";
+import { ALargeSmall, Contrast, Languages, Palette, Rows3 } from "lucide-react";
 import { useState } from "react";
 import { useCan, usePlatform } from "../../../../context/PlatformContext";
 import { isAutofillDensity, usePrefs } from "../../../../hooks/usePrefs";
@@ -13,16 +13,24 @@ import {
 	systemLocaleTag,
 } from "../../../../i18n";
 import { SelectField } from "../../../components/ui/select-field";
+import { TEXT_SIZE_STEPS } from "../../../display";
+import { useDisplay } from "../../../hooks/useDisplay";
 import { type ThemeMode, useTheme } from "../../../hooks/useTheme";
 import { Row, Section } from "./primitives";
 
-/** Appearance (theme, language, and the in-page menu's row density). Shown under the General tab. */
+/** Appearance (theme, text size, contrast, language, and the in-page menu's row density). Shown
+ *  under the General tab. */
 export function AppearanceSection() {
 	const { themeMode, setThemeMode } = useTheme();
 	const { prefs, update } = usePrefs();
 	const { shell } = usePlatform();
 	const hasAutofillToggle = useCan("autofillToggle");
-	const { t } = useLingui();
+	const { textSize, setTextSize, systemScale, contrast, setContrast, systemContrast } =
+		useDisplay();
+	const { t, i18n } = useLingui();
+	const percent = (scale: number) =>
+		new Intl.NumberFormat(i18n.locale, { style: "percent" }).format(scale);
+	const systemPercent = percent(systemScale);
 	const [language, setLanguage] = useState<Locale | "system">(() => chosenLanguage() ?? "system");
 
 	// Applied at once: the catalog swaps and every rendered string follows (#163).
@@ -48,6 +56,44 @@ export function AppearanceSection() {
 						<option value="light">{t`Light`}</option>
 						<option value="dark">{t`Dark`}</option>
 						<option value="system">{t`System`}</option>
+					</SelectField>
+				</div>
+			</Row>
+			<Row
+				icon={<ALargeSmall className="w-4 h-4 text-primary" />}
+				title={t`Text size`}
+				subtitle={t`Make text larger or smaller than your system's`}
+			>
+				<div className="w-44">
+					<SelectField
+						label={t`Size`}
+						value={String(textSize)}
+						onChange={(e) =>
+							setTextSize(e.target.value === "system" ? "system" : Number(e.target.value))
+						}
+					>
+						<option value="system">{t`System (${systemPercent})`}</option>
+						{TEXT_SIZE_STEPS.map((step) => (
+							<option key={step} value={String(step)}>
+								{percent(step)}
+							</option>
+						))}
+					</SelectField>
+				</div>
+			</Row>
+			<Row
+				icon={<Contrast className="w-4 h-4 text-primary" />}
+				title={t`Increase contrast`}
+				subtitle={t`Stronger text and borders, and no see-through panels`}
+			>
+				<div className="w-44">
+					<SelectField
+						label={t`Contrast`}
+						value={contrast}
+						onChange={(e) => setContrast(e.target.value === "on" ? "on" : "system")}
+					>
+						<option value="system">{systemContrast ? t`System (on)` : t`System (off)`}</option>
+						<option value="on">{t`On`}</option>
 					</SelectField>
 				</div>
 			</Row>

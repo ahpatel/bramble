@@ -108,6 +108,7 @@ export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(function 
 					htmlFor={id}
 					className={cn(
 						"pointer-events-none absolute left-3 top-3 origin-[0]",
+						"whitespace-nowrap truncate max-w-[calc(100%_-_24px)] peer-focus:max-w-[calc((100%_-_24px)/0.75)] peer-[:not(:placeholder-shown)]:max-w-[calc((100%_-_24px)/0.75)]",
 						"text-sm text-muted-foreground transition-all duration-150",
 						"peer-focus:top-0 peer-focus:-translate-y-1/2 peer-focus:scale-75 peer-focus:text-primary",
 						"peer-[:not(:placeholder-shown)]:top-0 peer-[:not(:placeholder-shown)]:-translate-y-1/2 peer-[:not(:placeholder-shown)]:scale-75",
