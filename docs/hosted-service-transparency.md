@@ -53,7 +53,10 @@ clean checkout of `72a8244f` rebuilt the live code exactly. Only the source map'
 ## The hourly check
 
 `scripts/service-watch.ts`, run every hour for each service by `.github/workflows/service-watch.yml`
-with a read-only token. It keeps no state, and fails if any of the following is not so.
+with a read-only token. It keeps no state, and fails if any of the following is not so. GitHub
+starts this repository's scheduled runs hours late, and this one not at all, so a Cron Trigger on
+Cloudflare starts it at :41 instead (`services/check-clock`). If that stops, the check stops, and
+bramble.sh/transparency shows it as not checked recently.
 
 **The code**
 

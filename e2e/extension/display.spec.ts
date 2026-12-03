@@ -64,6 +64,37 @@ test("above the default size the overview starts folded, and stays as the user l
 	await expect(overview).toHaveAttribute("aria-expanded", "true");
 });
 
+test("a long website stays on one line, cut short, at every text size", async ({
+	context,
+	extensionId,
+}) => {
+	const page = await context.newPage();
+	await createVault(page, extensionId);
+	await page.setViewportSize({ width: 500, height: 550 });
+	await openPopup(page, extensionId);
+	await expectUnlocked(page);
+	const url = `https://www.example.com/account/settings/security/${"verylongpathsegment/".repeat(8)}`;
+	await seedExampleLogin(page, url);
+	await page.getByRole("button", { name: "Open Example Login" }).click();
+	const field = page.locator("span", { hasText: url }).last();
+	const subtitle = page.locator("p", { hasText: url }).first();
+	const copy = page.getByRole("button", { name: "Copy website" });
+	for (const size of [1, 3.1]) {
+		await setTextSize(page, size);
+		for (const line of [field, subtitle]) {
+			const lineHeight = await line.evaluate((el) =>
+				Number.parseFloat(getComputedStyle(el).lineHeight),
+			);
+			const box = await line.boundingBox();
+			expect(box?.height, `at ${size * 100}%`).toBeLessThan(lineHeight * 1.5);
+			await expect(line).toHaveAttribute("title", url);
+		}
+		// The buttons stay beside it rather than going under it.
+		const [f, c] = [await field.boundingBox(), await copy.boundingBox()];
+		expect(c && f && c.y < f.y + f.height).toBe(true);
+	}
+});
+
 test("System follows the browser's font size", async () => {
 	// Chrome's Settings, Appearance, Font size "Large" is 20px.
 	const profileDir = mkdtempSync(path.join(tmpdir(), "bramble-e2e-"));

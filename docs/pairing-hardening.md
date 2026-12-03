@@ -1,6 +1,9 @@
 # Pairing hardening (design note)
 
-Status: **planned, nothing built** (scoped 2026-10-23). Follow-up to GHSA-x4f5-4wq4-c6c8 and
+Status (2026-12-02): **1 and 3 done. 2 and 4 overtaken by the emoji link**, apart from the
+extension's code fallback for desktop apps older than it (under 2). **6 mostly done** (the text;
+the release versions and a CVE remain). **5 open.** Scoped
+2026-10-23. Follow-up to GHSA-x4f5-4wq4-c6c8 and
 [sec-audit-ghsa-x4f5.md](sec-audit-ghsa-x4f5.md). Assumes the reader knows "Pairing code" in
 [p2p-sync.md](p2p-sync.md) and "The pairing" in [desktop-port.md](desktop-port.md).
 
@@ -32,19 +35,27 @@ No action needed. Listed so the next recheck has a baseline.
 
 ## Update order
 
-| # | Item | Scope | Effort | Closes |
-| --- | --- | --- | --- | --- |
-| 1 | Correct the in-app pairing copy | Two strings in `SyncConnectSection.tsx`, then the i18n pipeline | ~1 hour + a translation run | The advisory's claim that the copy was fixed |
-| 2 | Browser link: confirm the desktop's key before pinning it | `pairWithDesktop` in the extension, maybe one op in `socket.rs` | ~half a day | Impersonating the desktop at first pairing without the code |
-| 3 | Sync enrollment: check the inviter's key before message 3 | `core-rust` handshake and every binding of it | ~1 day, including regenerated uniffi bindings and a device check | Advisory item 5 (joiner key disclosure) |
-| 4 | Browser link: make the code impossible to guess offline | Code format, or a PAKE | ~half a day (long code) to ~2 days (PAKE) | Recovering the link code from one transcript |
-| 5 | Approval prompt polish | Copy, and display truncation of the label | ~1 hour | Nothing structural. Makes the SAS gate harder to talk past |
-| 6 | Correct the published advisory | GitHub, not this repo | ~30 minutes, after 1 and 3 ship | Advisory text that contradicts the code |
+| # | Item | Scope | Effort | Closes | State |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Correct the in-app pairing copy | Two strings in `SyncConnectSection.tsx`, then the i18n pipeline | ~1 hour + a translation run | The advisory's claim that the copy was fixed | Done 2026-12-02 |
+| 2 | Browser link: confirm the desktop's key before pinning it | `pairWithDesktop` in the extension, maybe one op in `socket.rs` | ~half a day | Impersonating the desktop at first pairing without the code | Overtaken by the emoji link, except the code fallback |
+| 3 | Sync enrollment: check the inviter's key before message 3 | Planned in `core-rust` and every binding; done in TypeScript only | ~2 hours as built | Advisory item 5 (joiner key disclosure) | Done 2026-12-02 |
+| 4 | Browser link: make the code impossible to guess offline | Code format, or a PAKE | ~half a day (long code) to ~2 days (PAKE) | Recovering the link code from one transcript | Overtaken by the emoji link, except the code fallback |
+| 5 | Approval prompt polish | Copy, and display truncation of the label | ~1 hour | Nothing structural. Makes the SAS gate harder to talk past | Open |
+| 6 | Correct the published advisory | GitHub, not this repo | ~30 minutes, after 1 and 3 ship | Advisory text that contradicts the code | Text corrected 2026-12-02; versions after the release |
 
-1 and 2 go first. Both are small, and 1 is a public statement that is currently untrue. 3 and 4
-change the handshake or the code format and touch the native builds, so they ride a normal release.
+What is left: 5; naming the releases that carry 1 and 3 in the advisory once they ship on every
+app; a CVE; and removing the extension's code fallback when no supported desktop app needs it
+(under 2).
 
 ## 1. Correct the in-app pairing copy
+
+**Done 2026-12-02.** The row now reads "Generate a one-time pairing code for a new device. Keep it
+private while it's on screen." (`SyncConnectSection.tsx:885`), and the QR screen says "You'll confirm
+matching symbols on both devices before your vault is sent." (`:1071`). "Before anything is sent"
+was dropped too: since the pairing password proof the joiner sends its introduction before the
+prompt, so only the vault waits for it. No help article quoted either string. The record below is
+the October one.
 
 The "Add a device" row in Settings → Sync still says **"No vault secrets in the code."**
 (`SyncConnectSection.tsx:481`). It is in all six locales and in every release from 1.11.0 to today.
@@ -69,6 +80,32 @@ Optional: a test that fails if the English catalog contains "no vault secrets". 
 locations is what missed it last time.
 
 ## 2. Browser link: confirm the desktop's key before pinning it
+
+**Overtaken by the emoji link** (`3b54e6ab`, with the desktop's code pairing removed in `48033d01`,
+both first in desktop 0.16.0). That flow trusts the desktop only after **They match** in the
+extension and **Approve** on the desktop, and derives the emoji from committed nonces. See
+[desktop-link-onboarding.md](desktop-link-onboarding.md). It covers item 4 too: the link handshake
+has no PSK, so there is no code to crack.
+
+**What remains is the extension's code fallback** for desktop apps from before the emoji link:
+`pairWithDesktop` (`clients/extension/src/background/desktop-link.ts:448-499`). It still pins the
+app's key on a plain `done: true` frame (`holdInProgress(..., true)`), with both gaps described
+here and in 4. It is also reachable as a downgrade: `startDesktopLink` takes a host that closes on
+the `link` hello for an older app and offers the code field (`:572-579`), so a swapped native host
+can bring it up against a current desktop and pin itself on whatever code the user types. A current
+app never shows a code, so this needs a user who types one anyway.
+
+Only desktop 0.15.0 and earlier (released up to 2026-11-03) need the fallback. 0.16.0 shipped
+2026-11-08, and 0.15.0 already had the in-app updater, so direct downloads have been offered the
+update since; package-manager installs update with the system. Nothing else in the extension depends
+on the code path. Remove it (`pairWithDesktop` and its message handler, the `legacy` result of
+`startDesktopLink`, `LINK_ENROLL_INITIATOR`, the adapter's `pair`, and the code field in
+`DesktopLinkCard.tsx` and `DesktopLinkSection.tsx`) once 0.15.0 and earlier are out of support, and
+have `startDesktopLink` say to update the desktop app instead. Not checked: whether a 0.15.0 desktop
+can still finish a link and keep syncing with an extension that enforces admission (`8a1748ff`,
+chromium 1.45.0 and firefox 1.42.0). If it can't, the fallback already buys nothing.
+
+The October analysis follows.
 
 `pairWithDesktop` stores the desktop's static key as `appPublicKey` as soon as the socket replies
 `done: true` (`clients/extension/src/background/desktop-link.ts:289-301`). That reply is a
@@ -98,6 +135,26 @@ Compatibility: none if an existing op is used. A new op needs the desktop update
 frame already carries `PROTOCOL_VERSION` (`desktop-link.ts:277`) for the "update the app" message.
 
 ## 3. Sync enrollment: check the inviter's key before message 3
+
+**Done 2026-12-02, in TypeScript only.** `runInitiator` takes the expected key, and `pump`
+compares `handshake_remote_static` with it once `handshake_read` reports done and before sending the
+reply (`packages/core/src/sync/transport/handshake.ts:46-72`). A mismatch throws
+`UnexpectedPeerError`: the joiner closes that session, drops only that peer and sends nothing, and
+the invite stays live for the real inviter. The joiner passes `opts.inviterPub`
+(`enroll-host.ts:344`), refuses to start without one (`:322`), and keeps the check after the
+handshake as a second line (`:378`). Every host's joiner goes through this path: the extension's
+offscreen document, the desktop's `transport.ts`, and mobile's `sync-manager.ts` for iOS and
+Android. The browser link drives its own `LINK_READ` loop and is unchanged. Test: "sends no third
+message to a peer that isn't the inviter, and still joins the real one" in `enroll-host.test.ts`.
+
+The Rust `_pinned` variant below wasn't needed. `read()` never sends anything itself: it returns
+message 3 to TypeScript, and the session is already in transport mode, with the remote static
+stored, when `read()` returns `done: true`. Holding the message back in `pump` is therefore the same
+check as one inside `read()`, with no new export, no binding or uniffi changes, no native rebuild
+and no wire change. The remote static is authenticated at that point, because message 2's payload
+is sealed under `es`.
+
+The October plan follows.
 
 This is advisory item 5, which the advisory lists as fixed and is not. `read()` in
 `packages/core-rust/src/handshake.rs:107-131` reads message 2 and immediately writes message 3.
@@ -193,7 +250,14 @@ than proof. Two small additions:
 
 ## 6. Correct the published advisory
 
-Edits on GHSA-x4f5-4wq4-c6c8 itself:
+**Text corrected 2026-12-02**, before 1 and 3 shipped, so it says they ship "in the next release of
+each app": the title, the "Fixed in" column, the renamed section, items 1, 5 and 6 of the fix (5
+now notes the symbols), the "Two further issues" lead (issue 5 was not fixed in the same release),
+CWE-322 in the text, the `e32330c8^` line-number note and a References link. Still to do: name the
+releases carrying `d51ec4ef` and `813185be` (desktop included) in items 1 and 6 once they ship, and
+request a CVE. The severity was left as it is.
+
+The October list of edits:
 
 - **Title.** It starts with a tab character and names the component rather than the bug. Suggested:
   "P2P sync pairing code gives anyone who holds it the whole vault while an invite is open".

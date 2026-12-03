@@ -49,7 +49,7 @@ export function dropdownAlias(row: AliasRowState): string {
 			</div>
 			<div class="tp-text">
 				<span class="tp-name">${t("aliasFailed")}</span>
-				<span class="tp-user">${row.message ?? t("aliasRetry")}</span>
+				<span class="tp-user" data-tp-text="${row.message ?? t("aliasRetry")}"></span>
 			</div>
 		</div>
 	`;

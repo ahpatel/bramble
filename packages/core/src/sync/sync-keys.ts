@@ -3,7 +3,7 @@ import { parseRegistry, VAULT_REGISTRY_KEY } from "../vault/vault-registry";
 import { withSyncGroupLock } from "./group-lock";
 import type { RosterPayload } from "./roster";
 
-// Per-vault sync metadata keys. Nine of the eleven `sync.*` keys belong to one vault's sync
+// Per-vault sync metadata keys. Ten of the twelve `sync.*` keys belong to one vault's sync
 // identity (its group + this device's roster membership); `sync.relay` / `sync.iceUrl` are
 // device-global endpoints and are NOT namespaced. Every vault's sync value is stored under a
 // key namespaced by its id (`<base>:<vaultId>`). See docs/multiple-vaults.md.
@@ -19,6 +19,7 @@ export const PER_VAULT_SYNC_KEYS = [
 	"sync.waiting",
 	"sync.introduced",
 	"sync.hearings",
+	"sync.held",
 ] as const;
 
 /** What a vault keeps of the group it is in: the group, this device's place in its admission, the
@@ -38,6 +39,81 @@ export function leaveGroup(
 ): Promise<void> {
 	return withSyncGroupLock(async () => {
 		for (const k of GROUP_SYNC_KEYS) await storage.removeMeta(key(k));
+	});
+}
+
+/** What `holdGroup` took out of storage, to put back. */
+export type HeldGroup = [flatKey: string, value: unknown][];
+
+/** Where a held group is kept until it is returned or let go, so a window closed mid-way can't
+ * take it with it. */
+const HELD_KEY = "sync.held";
+
+interface HeldRecord {
+	items: HeldGroup;
+	/** The vault's password slot when held: a different one later means the key change landed. */
+	slotId?: string;
+}
+
+/** Leave the group for now, keeping what it was: while a vault's key changes, no host may start
+ * syncing it with the group it is in. `returnGroup` undoes it; `letGoOfGroup` makes it final. */
+export function holdGroup(
+	storage: Pick<StorageAdapter, "getMeta" | "setMeta" | "removeMeta">,
+	key: (flatKey: string) => string,
+	slotId?: string,
+): Promise<HeldGroup> {
+	return withSyncGroupLock(async () => {
+		const held: HeldGroup = [];
+		for (const k of GROUP_SYNC_KEYS) {
+			const value = await storage.getMeta(key(k));
+			if (value !== undefined && value !== null) held.push([k, value]);
+		}
+		// Kept before anything is removed: a crash between leaves both, never neither.
+		const record: HeldRecord = { items: held, ...(slotId ? { slotId } : {}) };
+		await storage.setMeta(key(HELD_KEY), record);
+		for (const k of GROUP_SYNC_KEYS) await storage.removeMeta(key(k));
+		return held;
+	});
+}
+
+export function returnGroup(
+	storage: Pick<StorageAdapter, "setMeta" | "removeMeta">,
+	key: (flatKey: string) => string,
+	held: HeldGroup,
+): Promise<void> {
+	return withSyncGroupLock(async () => {
+		for (const [k, value] of held) await storage.setMeta(key(k), value);
+		await storage.removeMeta(key(HELD_KEY));
+	});
+}
+
+/** The key change landed: the group held for it is gone for good. */
+export function letGoOfGroup(
+	storage: Pick<StorageAdapter, "removeMeta">,
+	key: (flatKey: string) => string,
+): Promise<void> {
+	return withSyncGroupLock(() => storage.removeMeta(key(HELD_KEY)));
+}
+
+/**
+ * A group still held from a key change that never finished (the window closed, the app was killed)
+ * goes back, if the vault's password slot is the one it was held with: the key never changed. Any
+ * other slot means it did, and the old group must not hear from it. True when the group went back.
+ */
+export function recoverHeldGroup(
+	storage: Pick<StorageAdapter, "getMeta" | "setMeta" | "removeMeta">,
+	key: (flatKey: string) => string,
+	slotId: string | undefined,
+): Promise<boolean> {
+	return withSyncGroupLock(async () => {
+		const record = await storage.getMeta<HeldRecord>(key(HELD_KEY));
+		if (!record) return false;
+		const unchanged = !!record.slotId && record.slotId === slotId;
+		const inGroup = (await storage.getMeta(key("sync.group"))) != null;
+		const back = unchanged && !inGroup && Array.isArray(record.items);
+		if (back) for (const [k, value] of record.items) await storage.setMeta(key(k), value);
+		await storage.removeMeta(key(HELD_KEY));
+		return back;
 	});
 }
 

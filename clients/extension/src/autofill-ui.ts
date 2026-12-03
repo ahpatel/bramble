@@ -159,7 +159,7 @@ const STYLE = `
 				--tp-muted: oklch(55.6% 0 0); /* --muted-foreground */
 				--tp-border: oklch(87% 0 0); /* --border */
 				--tp-radius: 16px;
-				--tp-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+				--tp-font: system-ui, sans-serif;
 			}
 			@media (prefers-color-scheme: dark) {
 				:root {
@@ -240,6 +240,9 @@ const STYLE = `
 			.tp-avatar-locked svg {
 				width: 20px;
 				height: 20px;
+			}
+			[data-tp-text]::before {
+				content: attr(data-tp-text);
 			}
 			.tp-text {
 				display: flex;
@@ -397,6 +400,29 @@ const STYLE = `
 			.tp-avatar-suggest svg {
 				width: 20px;
 				height: 20px;
+			}
+			.tp-avatar-alias {
+				background: var(--tp-foreground);
+				color: var(--tp-surface);
+			}
+			.tp-avatar-alias svg {
+				width: 20px;
+				height: 20px;
+			}
+			.tp-alias-busy {
+				opacity: 0.75;
+				cursor: default;
+			}
+			.tp-alias-error .tp-user {
+				color: var(--tp-danger, #dc2626);
+			}
+			.tp-spin {
+				animation: tp-spin 0.9s linear infinite;
+			}
+			@keyframes tp-spin {
+				to {
+					transform: rotate(360deg);
+				}
 			}
 			.tp-suggest-pw {
 				font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
@@ -650,7 +676,7 @@ function aliasRow(row: AliasRowState): string {
 			</div>
 			<div class="tp-text">
 				<span class="tp-name">${t("aliasFailed")}</span>
-				<span class="tp-user">${row.message ?? t("aliasRetry")}</span>
+				<span class="tp-user" data-tp-text="${row.message ?? t("aliasRetry")}"></span>
 			</div>
 		</div>
 	`;

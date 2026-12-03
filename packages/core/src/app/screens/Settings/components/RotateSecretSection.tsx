@@ -23,7 +23,8 @@ export function RotateSecretSection() {
 	// Through the hook, not a direct flags import: the dev panel can flip this at runtime and a
 	// captured value would leave the section hidden after the box was ticked.
 	const enabled = useFlag("rotateVaultSecret");
-	const { clipboard } = usePlatform();
+	// Browsers link to the desktop app rather than pairing with a code.
+	const { clipboard, pairing } = usePlatform();
 	const { t } = useLingui();
 	const [confirming, setConfirming] = useState(false);
 	const [password, setPassword] = useState("");
@@ -32,9 +33,6 @@ export function RotateSecretSection() {
 	const [freshCode, setFreshCode] = useState<string | null>(null);
 	const [copied, setCopied] = useState(false);
 
-	// Off by default. The operation is tested, but it ends with every other device unable to read
-	// the vault and a recovery code the user has to save right then, so it stays behind the flag
-	// until it has been exercised on real vaults. See flags.json.
 	if (!enabled) return null;
 	// Nothing to rotate with: rotation re-wraps the password slot, so the password is the one
 	// credential that has to survive it.
@@ -88,9 +86,18 @@ export function RotateSecretSection() {
 					</div>
 					<p className="text-xs text-muted-foreground">
 						<Trans>
-							Your other devices can no longer read this vault. Pair each of them again from Device
-							sync.
+							This device has left sync. To bring another device back, add it here from Device sync,
+							then choose Pair again on it.
 						</Trans>
+						{pairing && (
+							<>
+								{" "}
+								<Trans>
+									A browser linked to this app: in its Desktop app settings, choose Disconnect, then
+									Link.
+								</Trans>
+							</>
+						)}
 					</p>
 				</div>
 			</Section>
@@ -103,9 +110,8 @@ export function RotateSecretSection() {
 				<div className="space-y-3">
 					<p className="text-xs text-muted-foreground">
 						<Trans>
-							Replaces the key everything in this vault is encrypted with. Worth doing if you
-							believe a copy of the vault file has been exposed, since anything taken before cannot
-							be opened with the new key.
+							Lost a device? A new key keeps it, and any copy of this vault taken so far, from
+							opening what you save from now on.
 						</Trans>
 					</p>
 					<Button
@@ -133,8 +139,8 @@ export function RotateSecretSection() {
 					<ul className="text-xs text-muted-foreground space-y-1.5 list-disc pl-5">
 						<li>
 							<Trans>
-								Your other devices stop being able to read this vault. They all share the key being
-								replaced, so each one has to be paired again from Device sync.
+								This device leaves sync. Pair your other devices again from Device sync: what they
+								changed meanwhile comes along. A lost device stays out.
 							</Trans>
 						</li>
 						<li>
@@ -145,8 +151,8 @@ export function RotateSecretSection() {
 						</li>
 						<li>
 							<Trans>
-								Tap-to-unlock keys are removed from this vault and have to be added again. Your
-								master password keeps working.
+								Security keys and biometric unlock are turned off. Your master password keeps
+								working.
 							</Trans>
 						</li>
 					</ul>

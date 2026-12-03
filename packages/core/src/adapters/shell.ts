@@ -441,6 +441,8 @@ export interface ShellAdapter {
 		webauthn?: { hmacSecretB64: string; credentialIdB64: string; saltB64: string };
 		/** The invite came from the desktop app over the link: join over the link, not the relay. */
 		viaLink?: boolean;
+		/** Refuse an inviter that skips the password exchange: pairing again merges into its vault. */
+		requirePasswordExchange?: boolean;
 	}): Promise<void>;
 	/** Subscribe to structured enrollment events from the sync host (e.g. the joiner's rebuilt vault). Returns an unsubscribe function. */
 	onSyncEvent(callback: (event: SyncEvent) => void): () => void;

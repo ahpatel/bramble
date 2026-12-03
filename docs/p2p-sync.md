@@ -76,7 +76,7 @@ the bundle contains is the whole vault:
 
 | In the bundle | Consequence if it leaks |
 | --- | --- |
-| `vek` | Decrypts every entry, on any device, forever (v1 does not rotate the VEK). |
+| `vek` | Decrypts every entry, on any device, until the vault's key is rotated ([vault-key-rotation.md](vault-key-rotation.md)). |
 | `entries` | The vault contents at that moment. |
 | `roster` | Group membership + device public keys. |
 | `recoverySlots` | A recovery path that **survives a master-password change**, since the slots wrap the same VEK. |
@@ -148,7 +148,7 @@ grinding a short SAS: grinding needs the attacker to be *both* peers, which the 
 prevents, so 40 bits is comfortable here rather than marginal.
 
 It does **not** defend a user who approves without comparing, and it does not help against a code
-leaked *before* this shipped (see "Deferred": no VEK rotation). The joiner's device label is shown
+leaked *before* this shipped (see "Deferred": group VEK rotation). The joiner's device label is shown
 alongside the SAS as context only; it is attacker-controlled and is not proof of anything.
 
 #### The password exchange
@@ -536,16 +536,22 @@ plaintext, and a conflict loser still drops its rows like any other edit.
 
 ## Deferred / known limitations (v1)
 
-- **VEK rotation is deferred.** The shared-VEK model makes rotation a group event (peers
-  holding the old VEK cannot read entries re-encrypted under a new one). v1 does not rotate.
+- **Group VEK rotation is deferred; a manual rotation is built.** The shared-VEK model makes
+  rotation a group event (peers holding the old VEK cannot read entries re-encrypted under a new
+  one). Settings → Security → Rotate secret ([vault-key-rotation.md](vault-key-rotation.md))
+  gives the vault a new VEK on one device and takes that device out of its group, so nothing it
+  saves from then on reaches the old key, the lost device included. Every other device stays in
+  the old group with the old key until it pairs again by hand (Settings → Sync → Pair again),
+  which keeps what it changed meanwhile. Handing the new key to the remaining devices over sync is
+  designed in [group-key-rotation.md](group-key-rotation.md), not built.
   Consequence: **revoking a device means removing it from the roster so it cannot sync going
   forward; it is not a remote wipe.** A stolen device that already holds the VEK and a local
-  vault copy still has that data offline. True lockout requires rotation, which is the natural
-  follow-up. State this clearly so it is not mistaken for the stronger guarantee.
+  vault copy still has that data offline, and rotation does not change that: it protects what is
+  saved afterwards. State this clearly so it is not mistaken for the stronger guarantee.
   This is also the residual behind GHSA-x4f5-4wq4-c6c8: a pairing code observed *before* the
   invite hardening shipped already yielded a VEK, and no amount of lifecycle hardening makes that
-  recoverable. Rotation is what would; until then the advice for a code known to have leaked is to
-  treat the vault as compromised and rotate the credentials in it.
+  recoverable. For a code known to have leaked, rotate the vault's key and treat what it held
+  before as compromised: rotate the credentials in it.
 - **Async (offline) sync is out of scope.** Cross-network sync now works (TURN, above), but it is
   still *synchronous*: both devices must be online and unlocked at once. "Edit on A now, B picks
   it up tomorrow" needs a **store-and-forward mailbox** (a server that holds encrypted deltas for
@@ -594,12 +600,14 @@ Source of truth is the persisted `sync.group` roster.
 - **No re-auth on remove (by choice).** The panel is already behind an unlocked vault (the actor
   can read every secret), revoke is not a wipe, and it's reversible by re-pairing, so a
   *confirmation* is the right bar, not a master-password/biometric step-up. Add the step-up when
-  **VEK rotation** makes revoke a true lockout (then "silently revoke the owner's other devices"
-  becomes a takeover move worth gating; reuse the device's existing unlock factor).
-- **Revoke is not a remote wipe.** Per "VEK rotation is deferred", a revoked device still holds the
-  VEK + a local vault copy offline. True lockout requires **VEK rotation + re-wrap of every slot
-  and re-encrypt of entries**, distributed over sync. Plain revoke = "stops future sync," not
-  "wipes that device."
+  **group VEK rotation** makes revoke a true lockout (then "silently revoke the owner's other
+  devices" becomes a takeover move worth gating; reuse the device's existing unlock factor). The
+  manual rotation already asks for the master password.
+- **Revoke is not a remote wipe.** Per "Group VEK rotation is deferred", a revoked device still
+  holds the VEK + a local vault copy offline. Keeping it out of what comes next takes a rotation
+  ([vault-key-rotation.md](vault-key-rotation.md)); doing that without pairing every other device
+  again takes the rotation distributed over sync ([group-key-rotation.md](group-key-rotation.md)).
+  Plain revoke = "stops future sync," not "wipes that device."
 - **Live-session revocation, built.** A revoked peer is cut *mid-session* now, not just at the next
   restart: roster-sync reads the roster fresh each check (`currentRoster`), drops revoked peers from a
   running session (`reapRevoked`, outbound + inbound), and a gossiped revocation reaps across the mesh
@@ -689,7 +697,7 @@ device management). Notes on how it maps to code:
   nothing gates a background write today.
 - **Deferred:** VEK-never-in-JS hardening (the VEK is currently a transient JS string
   during enrollment + session caching, no worse than the existing session cache);
-  instant on-change nudge; VEK rotation; async (offline store-and-forward mailbox);
+  instant on-change nudge; group VEK rotation; async (offline store-and-forward mailbox);
   device rename; mid-session revoke cutoff (see above).
 
 Testing rig: [p2p-sync-testing.md](p2p-sync-testing.md).

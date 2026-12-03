@@ -703,10 +703,13 @@ function LoginDetail({ entry, copied, copy, passwordReport: report }: EntryDetai
 								copyName={copyName}
 								onCopy={() => copy(copyName, url)}
 								extraAction={href && <OpenWebsiteLink href={href} entryId={entry.id} />}
+								singleLine
 							>
 								<div className="flex items-center gap-2 text-sm">
 									<Globe className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-									<span className="truncate">{breakable(url)}</span>
+									<span className="truncate whitespace-nowrap" title={url}>
+										{url}
+									</span>
 								</div>
 							</DetailField.Item>
 						);

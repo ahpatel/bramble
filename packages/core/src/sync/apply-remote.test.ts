@@ -5,6 +5,7 @@ import type { EncryptedEntry } from "../vault-format";
 import {
 	applyRemotePayload,
 	createVaultSyncPort,
+	keepOpenable,
 	payloadsEquivalent,
 	type VaultSyncPort,
 } from "./apply-remote";
@@ -513,5 +514,48 @@ describe("a merge and a save at once", () => {
 		const ids = (await h.mutations.readEntriesPayload()).entries.map((e) => e.id);
 		expect(ids).toContain("from-peer");
 		expect(ids).toHaveLength(2);
+	});
+});
+
+// A merge read before the vault's key changed (Rotate secret, Pair again) can write after it. What
+// it brings under the old key would be unreadable in the vault: it never gets written.
+describe("keepOpenable", () => {
+	const opensUnderNewKey = async (entries: EncryptedEntry[]) =>
+		entries.map((e) => !e.ciphertext.startsWith("old-key"));
+
+	it("drops versions the vault lacks that the loaded key doesn't open, and keeps the rest", async () => {
+		const held = env("a", "old-key:held", hlc(1, "x"));
+		const current = payload([held]);
+		const merged = {
+			...payload([held, env("b", "old-key:b", hlc(2, "y")), env("c", "new:c", hlc(3, "y"))]),
+			conflicts: [env("a", "old-key:sibling", hlc(4, "y"))],
+		};
+		const kept = await keepOpenable(merged, current, opensUnderNewKey);
+		expect(kept.entries.map((e) => e.id)).toEqual(["a", "c"]);
+		expect(kept.conflicts).toEqual([]);
+	});
+
+	it("never writes them from a sync merge", async () => {
+		let written: EntriesPayload | null = null;
+		const port = createVaultSyncPort({
+			store: {
+				readEntriesPayload: async () => payload([]),
+				writeEntriesBlob: async (p) => {
+					written = p;
+				},
+			},
+			crypto: {
+				decryptEntries: async (ps) =>
+					ps.map((p) => (p.ciphertext.startsWith("old-key") ? null : "{}")),
+				encryptEntry: async () => {
+					throw new Error("unused");
+				},
+			},
+			witnessRemote: async () => {},
+		});
+		await port.writeMerged(
+			payload([env("b", "old-key:b", hlc(2, "y")), env("c", "new:c", hlc(3, "y"))]),
+		);
+		expect((written as EntriesPayload | null)?.entries.map((e) => e.id)).toEqual(["c"]);
 	});
 });

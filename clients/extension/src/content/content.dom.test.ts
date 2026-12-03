@@ -148,7 +148,12 @@ vi.mock("./corner-prompt", () => ({
 }));
 let frameIsLegible = true;
 vi.mock("./legibility", () => ({ hostIsTrustworthy: () => frameIsLegible, EARLY_CLICK_MS: 500 }));
-vi.mock("./capture", () => ({ maybeCommitCapture: vi.fn(), onPasswordEnter: vi.fn() }));
+const noteGeneratedPassword = vi.fn();
+vi.mock("./capture", () => ({
+	maybeCommitCapture: vi.fn(),
+	onPasswordEnter: vi.fn(),
+	noteGeneratedPassword,
+}));
 const fillTextField = vi.fn(() => true);
 // What fill.ts would report as the password most recently put into the page. Drives the
 // alias path's decision to refresh a capture the suggestion already stashed.
@@ -624,7 +629,51 @@ describe("content: strong-password suggestion on signup", () => {
 		expect(safeSendMessage).toHaveBeenCalledWith(
 			expect.objectContaining({
 				type: "CORNER_PROMPT_CAPTURE",
-				payload: expect.objectContaining({ username: "me@example.com", newLogin: true }),
+				payload: expect.objectContaining({
+					username: "me@example.com",
+					newLogin: true,
+					generated: true,
+				}),
+			}),
+		);
+		expect(noteGeneratedPassword).toHaveBeenCalledWith(expect.any(String), true);
+	});
+
+	it("pairs the pick-time username with the suggestion's own form", () => {
+		const pass = document.getElementById("pass") as HTMLInputElement;
+		(document.getElementById("user") as HTMLInputElement).value = "me@example.com";
+		document.body.insertAdjacentHTML(
+			"afterbegin",
+			`<form><input type="email" autocomplete="username" value="signin@example.com" />
+			<input type="password" autocomplete="current-password" /></form>`,
+		);
+		invalidatePageFields();
+		pass.focus();
+		send({ type: "AUTOFILL_MATCHES", payload: result({ logins: [] }) });
+
+		onSuggestedCb?.();
+		expect(safeSendMessage).toHaveBeenCalledWith(
+			expect.objectContaining({
+				type: "CORNER_PROMPT_CAPTURE",
+				payload: expect.objectContaining({ username: "me@example.com" }),
+			}),
+		);
+	});
+
+	it("pairs a pick-time username that comes after the password", () => {
+		const pass = document.getElementById("pass") as HTMLInputElement;
+		const user = document.getElementById("user") as HTMLInputElement;
+		user.value = "me@example.com";
+		pass.closest("form")?.append(user);
+		invalidatePageFields();
+		pass.focus();
+		send({ type: "AUTOFILL_MATCHES", payload: result({ logins: [] }) });
+
+		onSuggestedCb?.();
+		expect(safeSendMessage).toHaveBeenCalledWith(
+			expect.objectContaining({
+				type: "CORNER_PROMPT_CAPTURE",
+				payload: expect.objectContaining({ username: "me@example.com" }),
 			}),
 		);
 	});

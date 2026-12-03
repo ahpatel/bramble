@@ -26,6 +26,10 @@ describe("linkOutcome", () => {
 		expect(linkOutcome({ ...base, browser: "full", desktop: "empty" })).toBe("combine");
 	});
 
+	it("pairs the open vault again when the desktop rotated its key", () => {
+		expect(linkOutcome({ ...base, browser: "full", desktop: "full", rekeyed: true })).toBe("again");
+	});
+
 	it("asks when both have something", () => {
 		expect(linkOutcome({ ...base, browser: "full", desktop: "full" })).toBe("ask");
 	});

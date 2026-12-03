@@ -339,6 +339,10 @@ msgstr "30초"
 msgid "5 minutes"
 msgstr "5분"
 
+#: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
+msgid "A browser linked to this app: in its Desktop app settings, choose Disconnect, then Link."
+msgstr "이 앱에 연결된 브라우저: 해당 데스크톱 앱 설정에서 연결 해제를 선택한 다음 연결을 선택하십시오."
+
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "A card number is 12 to 19 digits."
 msgstr "카드 번호는 12~19자리입니다."
@@ -1158,6 +1162,10 @@ msgstr "마스터 비밀번호 변경"
 msgid "Changed on two devices before they synced"
 msgstr "동기화되기 전에 두 기기에서 변경됨"
 
+#: packages/core/src/hooks/useVault.tsx
+msgid "Changing the key isn't available here for a vault with attachments."
+msgstr "첨부 파일이 있는 보관함에서는 여기서 키를 변경할 수 없습니다."
+
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
 msgid "Check"
 msgstr "확인"
@@ -1196,6 +1204,7 @@ msgstr "다음 항목이 {0}와(과) 일치하는지 확인하십시오."
 msgid "Check these match your desktop app"
 msgstr "다음 항목이 데스크톱 앱과 일치하는지 확인하십시오."
 
+#: packages/core/src/app/screens/Settings/components/PairAgain.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
 #: packages/core/src/app/screens/VaultSetup/VaultSetup.tsx
 msgid "Check this matches"
@@ -1774,7 +1783,6 @@ msgstr "매일"
 msgid "Dark"
 msgstr "다크"
 
-
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Default password manager"
 msgstr "기본 비밀번호 관리자"
@@ -2311,8 +2319,12 @@ msgid "Generate a new code"
 msgstr "새 코드 생성"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Generate a one-time pairing code and listen for a device to join. No vault secrets in the code."
-msgstr "일회용 페어링 코드를 생성하고 기기가 페어링에 참여할 때까지 대기합니다. 코드에는 보관함 기밀이 포함되지 않습니다."
+#~ msgid "Generate a one-time pairing code and listen for a device to join. No vault secrets in the code."
+#~ msgstr "일회용 페어링 코드를 생성하고 기기가 페어링에 참여할 때까지 대기합니다. 코드에는 보관함 기밀이 포함되지 않습니다."
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Generate a one-time pairing code for a new device. Keep it private while it's on screen."
+msgstr "새 기기를 위한 일회용 페어링 코드를 생성합니다. 화면에 표시되어 있는 동안 비공개로 유지하십시오."
 
 #: packages/core/src/app/components/PasswordGenerator.tsx
 msgid "Generate another"
@@ -2896,6 +2908,10 @@ msgstr "로그인"
 msgid "Login saved for {0}"
 msgstr "{0} 로그인 저장됨"
 
+#: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
+msgid "Lost a device? A new key keeps it, and any copy of this vault taken so far, from opening what you save from now on."
+msgstr "기기를 분실하셨나요? 새 키를 사용하면 분실한 기기와 지금까지 이 보관함의 모든 복사본이 앞으로 저장하는 내용을 열 수 없게 됩니다."
+
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 msgid "Mailbox"
 msgstr "메일함"
@@ -3434,9 +3450,19 @@ msgstr "유료 시간 종료됨 {date}"
 msgid "Paid time ends {date}"
 msgstr "유료 시간 종료: {date}"
 
+#: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
+#: packages/core/src/app/screens/Settings/components/PairAgain.tsx
+#: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
+msgid "Pair again"
+msgstr "다시 페어링"
+
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Pair with another device"
 msgstr "다른 기기와 페어링"
+
+#: packages/core/src/hooks/useVault.tsx
+msgid "Pairing again failed and nothing was changed. Unlock and try again."
+msgstr "다시 페어링에 실패했으며 변경된 내용은 없습니다. 잠금을 해제하고 다시 시도하세요."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
@@ -3861,8 +3887,8 @@ msgstr "{0} 대체됨"
 #~ msgstr "코드 대체"
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
-msgid "Replaces the key everything in this vault is encrypted with. Worth doing if you believe a copy of the vault file has been exposed, since anything taken before cannot be opened with the new key."
-msgstr "이 저장소의 모든 것을 암호화하는 키를 대체합니다. 저장소 파일의 사본이 노출되었다고 생각된다면 그렇게 할 가치가 있습니다. 이전에 탈취된 어떤 항목도 새 키로는 열 수 없기 때문입니다."
+#~ msgid "Replaces the key everything in this vault is encrypted with. Worth doing if you believe a copy of the vault file has been exposed, since anything taken before cannot be opened with the new key."
+#~ msgstr "이 저장소의 모든 것을 암호화하는 키를 대체합니다. 저장소 파일의 사본이 노출되었다고 생각된다면 그렇게 할 가치가 있습니다. 이전에 탈취된 어떤 항목도 새 키로는 열 수 없기 때문입니다."
 
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Replacing…"
@@ -3966,8 +3992,8 @@ msgid "Rotate this vault's secret"
 msgstr "이 볼트의 비밀 키 교체"
 
 #: packages/core/src/hooks/useVault.tsx
-msgid "Rotating the key isn't available yet for a vault with attachments."
-msgstr "키 교체는 첨부 파일이 있는 볼트에서 아직 사용할 수 없습니다."
+#~ msgid "Rotating the key isn't available yet for a vault with attachments."
+#~ msgstr "키 교체는 첨부 파일이 있는 볼트에서 아직 사용할 수 없습니다."
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 msgid "Rotating…"
@@ -4103,8 +4129,12 @@ msgid "Scan the QR on a site's 2FA page, or paste an otpauth:// URI or setup key
 msgstr "사이트의 2FA 페이지에서 QR을 스캔하거나 otpauth:// URI 또는 설정 키를 붙여넣으세요."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Scan this on your other device, or copy the code below. Keep it private: anyone who sees it while this window is open could try to join. You'll confirm a matching number on both devices before anything is sent."
-msgstr "다른 기기에서 이 코드를 스캔하거나 아래 코드를 복사하세요. 비밀로 유지하세요. 이 창이 열려 있는 동안 코드를 본 사람은 누구나 참여를 시도할 수 있습니다. 전송 전에 두 기기에서 일치하는 번호를 확인하게 됩니다."
+#~ msgid "Scan this on your other device, or copy the code below. Keep it private: anyone who sees it while this window is open could try to join. You'll confirm a matching number on both devices before anything is sent."
+#~ msgstr "다른 기기에서 이 코드를 스캔하거나 아래 코드를 복사하세요. 비밀로 유지하세요. 이 창이 열려 있는 동안 코드를 본 사람은 누구나 참여를 시도할 수 있습니다. 전송 전에 두 기기에서 일치하는 번호를 확인하게 됩니다."
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Scan this on your other device, or copy the code below. Keep it private: anyone who sees it while this window is open could try to join. You'll confirm matching symbols on both devices before your vault is sent."
+msgstr "다른 기기에서 이 코드를 스캔하거나 아래 코드를 복사하십시오. 비공개로 유지하십시오. 이 창이 열려 있는 동안 이 코드를 보는 사람은 누구나 참여를 시도할 수 있습니다. 보관함이 전송되기 전에 두 기기에서 일치하는 기호를 확인하게 됩니다."
 
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Scanning…"
@@ -4174,6 +4204,10 @@ msgstr "보안"
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 msgid "Security key"
 msgstr "보안 키"
+
+#: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
+msgid "Security keys and biometric unlock are turned off. Your master password keeps working."
+msgstr "보안 키와 생체 인식 잠금 해제가 꺼져 있습니다. 마스터 비밀번호는 계속 사용할 수 있습니다."
 
 #: packages/core/src/hooks/useVault.tsx
 msgid "Security-key unlock failed (verifier mismatch)."
@@ -4625,8 +4659,8 @@ msgid "Tap your key…"
 msgstr "키를 탭하십시오…"
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
-msgid "Tap-to-unlock keys are removed from this vault and have to be added again. Your master password keeps working."
-msgstr "탭하여 잠금 해제 키는 이 보관함에서 제거되며 다시 추가해야 합니다. 마스터 비밀번호는 계속 사용할 수 있습니다."
+#~ msgid "Tap-to-unlock keys are removed from this vault and have to be added again. Your master password keeps working."
+#~ msgstr "탭하여 잠금 해제 키는 이 보관함에서 제거되며 다시 추가해야 합니다. 마스터 비밀번호는 계속 사용할 수 있습니다."
 
 #: packages/core/src/app/components/VaultColorPicker.tsx
 msgid "Teal"
@@ -4647,6 +4681,14 @@ msgstr "텍스트 크기"
 #: packages/core/src/app/screens/Settings/components/BrowserUnlockKeysSection.tsx
 msgid "That browser asks for its master password next time. Remove the key in that browser too."
 msgstr "해당 브라우저는 다음에 마스터 비밀번호를 요청합니다. 해당 브라우저에서 키도 제거하십시오."
+
+#: packages/core/src/hooks/useVault.tsx
+msgid "That code is for {name}, whose key was changed on another device. Open {name}, then choose Pair again in Settings > Sync."
+msgstr "해당 코드는 다른 기기에서 키가 변경된 {name}용입니다. {name}을(를) 연 다음 설정 > 동기화에서 다시 페어링을 선택하세요."
+
+#: packages/core/src/hooks/useVault.tsx
+msgid "That code is for a different vault. To add that vault here, add a vault and choose Join a device."
+msgstr "해당 코드는 다른 보관함용입니다. 해당 보관함을 여기에 추가하려면 보관함을 추가하고 기기 연결을 선택하세요."
 
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "That does not look like a domain. Enter it on its own, like example.com, with no @ and no https://"
@@ -4987,6 +5029,18 @@ msgstr "이 기기에서는 새 기기를 확인할 수 없습니다."
 msgid "This device doesn't trust the mailbox's certificate"
 msgstr "이 기기에서 메일함의 인증서를 신뢰하지 않습니다"
 
+#: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
+msgid "This device has left sync. To bring another device back, add it here from Device sync, then choose Pair again on it."
+msgstr "이 기기는 동기화에서 제외되었습니다. 다른 기기를 다시 연결하려면 기기 동기화에서 해당 기기를 추가한 다음 그 기기에서 다시 페어링을 선택하세요."
+
+#: packages/core/src/hooks/useVault.tsx
+msgid "This device is already in that sync group."
+msgstr "이 기기는 이미 해당 동기화 그룹에 포함되어 있습니다."
+
+#: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
+msgid "This device leaves sync. Pair your other devices again from Device sync: what they changed meanwhile comes along. A lost device stays out."
+msgstr "이 기기가 동기화에서 제외됩니다. 기기 동기화에서 다른 기기를 다시 페어링하세요. 그동안 변경된 내용은 함께 가져옵니다. 분실한 기기는 제외된 상태로 유지됩니다."
+
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 msgid "This device needs an https:// address for the mailbox"
 msgstr "이 기기에는 메일함의 https:// 주소가 필요합니다"
@@ -5084,6 +5138,10 @@ msgstr "이 보관함의 항목이 데스크톱의 보관함에 복사되지 않
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "This vault's folder: {folder}"
 msgstr "이 보관함의 폴더: {folder}"
+
+#: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
+msgid "This vault's key was changed in the desktop app. What changed here comes along."
+msgstr "이 보관함의 키가 데스크톱 앱에서 변경되었습니다. 여기에서 변경된 내용은 함께 가져옵니다."
 
 #: packages/core/src/app/components/ui/file-password-dialog.tsx
 msgid "Those passwords don't match."
@@ -5314,6 +5372,10 @@ msgid "Unlock the vault before generating an emergency code."
 msgstr "비상 코드를 생성하려면 먼저 저장소를 잠금 해제하세요."
 
 #: packages/core/src/hooks/useVault.tsx
+msgid "Unlock the vault before pairing it again."
+msgstr "다시 페어링하기 전에 보관함을 잠금 해제하세요."
+
+#: packages/core/src/hooks/useVault.tsx
 msgid "Unlock the vault before rotating."
 msgstr "키를 교체하기 전에 보관함을 잠금 해제하세요."
 
@@ -5471,6 +5533,14 @@ msgstr "업데이트"
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Use {currentSite}"
 msgstr "{currentSite} 사용"
+
+#: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
+msgid "Use a code from a device that has this vault's new key. What changed here comes along."
+msgstr "이 보관함의 새 키가 있는 기기의 코드를 사용하세요. 여기서 변경된 사항도 함께 반영됩니다."
+
+#: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
+#~ msgid "Use a code from the device where this vault's key was changed. What changed here comes along."
+#~ msgstr "이 보관함의 키가 변경된 기기에서 코드를 사용하세요. 여기에서 변경된 내용은 함께 가져옵니다."
 
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Use a different language from your system"
@@ -5867,13 +5937,14 @@ msgstr "새 비상 코드"
 #~ msgid "Your new recovery code"
 #~ msgstr "새 복구 코드"
 
+#: packages/core/src/app/screens/Settings/components/PairAgain.tsx
 #: packages/core/src/app/screens/VaultSetup/VaultSetup.tsx
 msgid "Your other device is showing the same symbols. Confirm it there only if they match these."
 msgstr "다른 기기에도 동일한 기호가 표시됩니다. 여기에 표시된 기호와 일치하는 경우에만 해당 기기에서 확인하십시오."
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
-msgid "Your other devices can no longer read this vault. Pair each of them again from Device sync."
-msgstr "이제 다른 기기에서는 이 보관함을 더 이상 읽을 수 없습니다. 기기 동기화에서 각 기기를 다시 페어링하십시오."
+#~ msgid "Your other devices can no longer read this vault. Pair each of them again from Device sync."
+#~ msgstr "이제 다른 기기에서는 이 보관함을 더 이상 읽을 수 없습니다. 기기 동기화에서 각 기기를 다시 페어링하십시오."
 
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 msgid "Your other devices keep using it. Off here, this device syncs only when it's online with them."
@@ -5884,8 +5955,8 @@ msgid "Your other devices still use the old master password. Change it there too
 msgstr "다른 기기에서 여전히 이전 마스터 비밀번호를 사용 중입니다. 해당 기기에서도 변경하세요."
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
-msgid "Your other devices stop being able to read this vault. They all share the key being replaced, so each one has to be paired again from Device sync."
-msgstr "다른 기기에서는 이 보관함을 더 이상 읽을 수 없게 됩니다. 모든 기기가 교체되는 키를 공유하므로 각 기기를 기기 동기화에서 다시 페어링해야 합니다."
+#~ msgid "Your other devices stop being able to read this vault. They all share the key being replaced, so each one has to be paired again from Device sync."
+#~ msgstr "다른 기기에서는 이 보관함을 더 이상 읽을 수 없게 됩니다. 모든 기기가 교체되는 키를 공유하므로 각 기기를 기기 동기화에서 다시 페어링해야 합니다."
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 #~ msgid "Your recovery code stops working. A new one is shown once, right after, and you will need to save it."

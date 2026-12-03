@@ -518,7 +518,7 @@ function looksLikeUsername(el: HTMLInputElement): boolean {
 }
 
 /** Latest text/email input appearing before `password` in DOM order, or null. */
-function findUsernameNearPassword(
+export function findUsernameNearPassword(
 	password: HTMLInputElement,
 	scan: PageScan = createScan(password.ownerDocument),
 ): HTMLInputElement | null {
@@ -543,6 +543,24 @@ function findUsernameNearPassword(
 		if (scan.shown(c)) bestShown = c;
 	}
 	return bestShown ?? best;
+}
+
+/**
+ * The username paired with `password`: the nearest text input before it, else, within its own form
+ * (the page when it has none), an autocomplete username/email field, else a lone email input.
+ * Scoped to the form so a sign-in form beside a signup never lends its username.
+ */
+export function usernameFieldFor(password: HTMLInputElement): HTMLInputElement | null {
+	const near = findUsernameNearPassword(password);
+	if (near) return near;
+	const scope = closestAcrossShadow(password, "form") ?? password.ownerDocument;
+	const explicit = deepQuery<HTMLInputElement>(
+		'input[autocomplete~="username"], input[autocomplete="email"]',
+		scope,
+	);
+	if (explicit) return explicit;
+	const emails = deepQueryAll<HTMLInputElement>('input[type="email"]', scope);
+	return emails.length === 1 ? (emails[0] ?? null) : null;
 }
 
 /** A card field that may be typed or chosen: only the expiry is ever a `<select>` in practice. */

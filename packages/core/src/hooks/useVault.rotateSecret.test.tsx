@@ -2,6 +2,7 @@
 import { act, cleanup } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Platform } from "../context/PlatformContext";
+import { groupFingerprint } from "../sync/former-groups";
 import { mountVaultActions } from "../test/vault-harness";
 import { VAULT_REGISTRY_KEY } from "../vault/vault-registry";
 
@@ -47,7 +48,21 @@ interface Harness {
 }
 
 function makePlatform(
-	over: { failVerify?: boolean; failWrite?: boolean; payload?: object; failReload?: boolean } = {},
+	over: {
+		failVerify?: boolean;
+		failWrite?: boolean;
+		payload?: object;
+		failReload?: boolean;
+		/** The vault's sync group key, when it is in one. */
+		group?: string;
+		/** Whether an attachment opens, given its record, once the key has been rotated or not. */
+		fileOpens?: (record: { wrappedFek: string }, rotated: boolean) => boolean;
+		/** What moving each attachment's key to the new one returns, in order. */
+		movedKeys?: ({ wrappedFek: string; fekIv: string } | null)[] | null;
+		/** Biometric unlock is armed for the vault. */
+		biometric?: boolean;
+		restoreFails?: boolean;
+	} = {},
 ): Harness {
 	const h: Harness = {
 		platform: null as unknown as Platform,
@@ -59,6 +74,9 @@ function makePlatform(
 		sealed: [],
 	};
 	const registry = { vaults: [{ id: "v1", label: "", createdAt: 1 }] };
+	const meta: Record<string, unknown> = over.group
+		? { "sync.group:v1": { groupKey: over.group, roster: {} }, "sync.admission:v1": { key: "k" } }
+		: {};
 	// A blob with one password slot and some entries ciphertext, which is all rotation reads.
 	const blob = {
 		slots: [
@@ -76,9 +94,13 @@ function makePlatform(
 	};
 	const storage = {
 		hasVaultHandle: vi.fn(async () => true),
-		getMeta: vi.fn(async (k: string) => (k === VAULT_REGISTRY_KEY ? registry : undefined)),
-		setMeta: vi.fn(async () => {}),
+		getMeta: vi.fn(async (k: string) => (k === VAULT_REGISTRY_KEY ? registry : meta[k])),
+		setMeta: vi.fn(async (k: string, v: unknown) => {
+			meta[k] = v;
+			h.steps.push(`set:${k}`);
+		}),
 		removeMeta: vi.fn(async (k: string) => {
+			delete meta[k];
 			h.steps.push(`remove:${k}`);
 		}),
 		readVaultBlob: vi.fn(async () => new Uint8Array([1])),
@@ -90,6 +112,7 @@ function makePlatform(
 		restoreVaultFromBackup: vi.fn(async () => {
 			h.restores++;
 			h.steps.push("restore");
+			if (over.restoreFails) throw new Error("disk full");
 			return true;
 		}),
 	};
@@ -146,6 +169,11 @@ function makePlatform(
 			if (h.steps.includes("write")) h.steps.push("verified");
 			return JSON.stringify(over.payload ?? { entries: [], tombstones: [] });
 		}),
+		openVaultBackup: vi.fn(async (input: { files: unknown[]; file: { slotId: string } }) => {
+			h.steps.push(`move-file-keys:${input.file.slotId}`);
+			if (over.movedKeys === null) return null;
+			return { entries: [], files: over.movedKeys ?? input.files.map(() => null) };
+		}),
 		decryptEntries: vi.fn(async (ps: { ciphertext: string }[]) => {
 			h.steps.push(`decrypt:${ps.map((p) => p.ciphertext).join(",")}`);
 			return ps.map(() => JSON.stringify({ type: "note", name: "n" }));
@@ -159,9 +187,36 @@ function makePlatform(
 			setActiveVault: vi.fn(async () => {}),
 			getActiveVault: vi.fn(async () => "v1"),
 			flushPendingCornerCapture: vi.fn(async () => {}),
-			stopSyncSpike: vi.fn(async () => {}),
+			stopSyncSpike: vi.fn(async () => {
+				h.steps.push("stop-sync");
+			}),
 		},
 		clipboard: {},
+		...(over.biometric
+			? {
+					biometric: {
+						isAvailable: async () => true,
+						isEnabled: async () => !h.steps.includes("biometric-off"),
+						disable: async () => {
+							h.steps.push("biometric-off");
+						},
+					},
+				}
+			: {}),
+		...(over.fileOpens
+			? {
+					files: {
+						forVault: () => ({
+							sealer: {
+								describe: async (record: { wrappedFek: string }) => {
+									if (!over.fileOpens?.(record, h.rotated > 0)) throw new Error("won't open");
+									return { name: "f", mime: "text/plain", size: 1 };
+								},
+							},
+						}),
+					},
+				}
+			: {}),
 	} as unknown as Platform;
 	blobForRead = blob;
 	return h;
@@ -311,6 +366,207 @@ describe("rotateSecret", () => {
 
 		expect(h.rotated).toBe(0);
 		expect(h.writes).toBe(0);
+	});
+
+	// The lost device is in the group: after a rotation nothing may reach it, entries or settings,
+	// and the other devices need to know the vault they pair again with is this one.
+	it("leaves the sync group, after stopping it, and remembers the group in the vault", async () => {
+		const h = makePlatform({ group: "Z3JvdXAtYQ==" });
+		const get = await actions(h);
+		await act(async () => {
+			await get().rotateSecret("hunter2");
+		});
+		// Out of the group before the key changes: a host that starts syncing meanwhile finds none.
+		expect(h.steps).toContain("remove:sync.group:v1");
+		expect(h.steps).toContain("remove:sync.admission:v1");
+		expect(h.steps).toContain("stop-sync");
+		expect(h.steps.indexOf("remove:sync.group:v1")).toBeLessThan(h.steps.indexOf("rotate"));
+		expect(h.steps.indexOf("stop-sync")).toBeLessThan(h.steps.indexOf("rotate"));
+		expect(h.steps).not.toContain("set:sync.group:v1");
+		const sealed = JSON.parse(h.sealed.at(-1) as string) as {
+			settings?: Record<string, { value: unknown }>;
+		};
+		expect(sealed.settings?.["vault.formerGroups"]?.value).toEqual([
+			await groupFingerprint("Z3JvdXAtYQ=="),
+		]);
+	});
+
+	// It holds the old key, which no longer opens anything.
+	it("turns biometric unlock off once the new key is written", async () => {
+		const h = makePlatform({ biometric: true });
+		const get = await actions(h);
+		await act(async () => {
+			await get().rotateSecret("hunter2");
+		});
+		expect(h.steps.indexOf("write")).toBeLessThan(h.steps.indexOf("biometric-off"));
+	});
+
+	// The old group would hear from a vault under the new key: the lost device is in it.
+	it("stays out of the old group when its write can't be undone", async () => {
+		const h = makePlatform({ group: "Z3JvdXAtYQ==", failVerify: true, restoreFails: true });
+		const get = await actions(h);
+		await act(async () => {
+			await expect(get().rotateSecret("hunter2")).rejects.toThrow(/nothing was changed/i);
+		});
+		expect(h.steps).not.toContain("set:sync.group:v1");
+	});
+
+	it("keeps the group it leaves on disk until the new key is written, then lets it go", async () => {
+		const h = makePlatform({ group: "Z3JvdXAtYQ==" });
+		const get = await actions(h);
+		await act(async () => {
+			await get().rotateSecret("hunter2");
+		});
+		expect(h.steps).toContain("set:sync.held:v1");
+		expect(h.steps.indexOf("set:sync.held:v1")).toBeLessThan(h.steps.indexOf("rotate"));
+		expect(h.steps.indexOf("write")).toBeLessThan(h.steps.lastIndexOf("remove:sync.held:v1"));
+	});
+
+	it("stays out of sync it isn't in", async () => {
+		const h = makePlatform();
+		const get = await actions(h);
+		await act(async () => {
+			await get().rotateSecret("hunter2");
+		});
+		expect(h.steps).not.toContain("stop-sync");
+		expect(h.steps).not.toContain("remove:sync.group:v1");
+		const sealed = JSON.parse(h.sealed.at(-1) as string) as { settings?: object };
+		expect(sealed.settings).toBeUndefined();
+	});
+
+	// A failed rotation keeps the group: the vault on disk is the old one, still the group's.
+	it("keeps the group when the rotation rolls back", async () => {
+		const h = makePlatform({ group: "Z3JvdXAtYQ==", failVerify: true });
+		const get = await actions(h);
+		await act(async () => {
+			await expect(get().rotateSecret("hunter2")).rejects.toThrow(/nothing was changed/i);
+		});
+		expect(h.steps.indexOf("restore")).toBeLessThan(h.steps.indexOf("set:sync.group:v1"));
+		expect(h.steps).toContain("set:sync.admission:v1");
+	});
+});
+
+describe("rotateSecret with attachments", () => {
+	const file = (id: string, wrappedFek: string) => ({
+		id,
+		hlc: { wall: 1, counter: 0, node: "n" },
+		entryId: "e",
+		hash: "a".repeat(64),
+		size: 10,
+		wrappedFek,
+		fekIv: "iv",
+		noncePrefix: "np",
+		metaBlob: "m",
+		metaIv: "mi",
+	});
+	const vaultWith = (...files: ReturnType<typeof file>[]) => ({
+		entries: [],
+		tombstones: [],
+		files,
+	});
+	/** A key opens under the old vault key if it is an "old" one, under the new if it was moved. */
+	const opens = (r: { wrappedFek: string }, rotated: boolean) =>
+		rotated ? r.wrappedFek.startsWith("moved") : r.wrappedFek.startsWith("old");
+
+	// Each file's sealed bytes and name stay as they are; only its key is wrapped again.
+	it("moves every attachment's key to the new vault key, from the old one's password slot", async () => {
+		const h = makePlatform({
+			payload: vaultWith(file("f1", "old-1"), file("f2", "old-2")),
+			fileOpens: opens,
+			movedKeys: [
+				{ wrappedFek: "moved-1", fekIv: "iv-1" },
+				{ wrappedFek: "moved-2", fekIv: "iv-2" },
+			],
+		});
+		const get = await actions(h);
+		await act(async () => {
+			await get().rotateSecret("hunter2");
+		});
+		expect(h.steps.indexOf("rotate")).toBeLessThan(
+			h.steps.findIndex((s) => s.startsWith("move-file-keys")),
+		);
+		// The old blob's password slot (slotId filled with 1s) is what opens the old key.
+		expect(h.steps).toContain(
+			`move-file-keys:${btoa(String.fromCharCode(...new Uint8Array(16).fill(1)))}`,
+		);
+		const sealed = JSON.parse(h.sealed.at(-1) as string) as {
+			files: { id: string; wrappedFek: string; fekIv: string; metaBlob: string; hash: string }[];
+		};
+		expect(sealed.files.map((f) => [f.id, f.wrappedFek, f.fekIv])).toEqual([
+			["f1", "moved-1", "iv-1"],
+			["f2", "moved-2", "iv-2"],
+		]);
+		expect(sealed.files.every((f) => f.metaBlob === "m" && f.hash === "a".repeat(64))).toBe(true);
+		expect(h.writes).toBe(1);
+		expect(h.restores).toBe(0);
+	});
+
+	// One that already wouldn't open can't be lost further, and mustn't stop the rotation.
+	it("carries an attachment that already wouldn't open as it was", async () => {
+		const h = makePlatform({
+			payload: vaultWith(file("f1", "old-1"), file("f2", "broken")),
+			fileOpens: opens,
+			movedKeys: [{ wrappedFek: "moved-1", fekIv: "iv-1" }, null],
+		});
+		const get = await actions(h);
+		await act(async () => {
+			await get().rotateSecret("hunter2");
+		});
+		const sealed = JSON.parse(h.sealed.at(-1) as string) as { files: { wrappedFek: string }[] };
+		expect(sealed.files.map((f) => f.wrappedFek)).toEqual(["moved-1", "broken"]);
+	});
+
+	// The failure that matters: a file that opened before and wouldn't after is a lost file. Nothing
+	// was written, so nothing is restored: the backup is the last save's, and putting it back would
+	// lose that save.
+	it("rolls back when an attachment that opened before wouldn't after", async () => {
+		const h = makePlatform({
+			payload: vaultWith(file("f1", "old-1")),
+			fileOpens: opens,
+			movedKeys: [{ wrappedFek: "wrong", fekIv: "iv-1" }],
+		});
+		const get = await actions(h);
+		await act(async () => {
+			await expect(get().rotateSecret("hunter2")).rejects.toThrow(/nothing was changed/i);
+		});
+		expect(h.writes).toBe(0);
+		expect(h.restores).toBe(0);
+		expect(h.locks).toBe(1);
+	});
+
+	it("rolls back when the old key won't open to move them", async () => {
+		const h = makePlatform({
+			payload: vaultWith(file("f1", "old-1")),
+			fileOpens: opens,
+			movedKeys: null,
+		});
+		const get = await actions(h);
+		await act(async () => {
+			await expect(get().rotateSecret("hunter2")).rejects.toThrow(/nothing was changed/i);
+		});
+		expect(h.writes).toBe(0);
+		expect(h.restores).toBe(0);
+		expect(h.locks).toBe(1);
+	});
+
+	// The view's copy of the manifest still holds the old keys until a reload; the next save must
+	// not put them back.
+	it("keeps the moved keys in memory even when the reload fails", async () => {
+		const h = makePlatform({
+			payload: vaultWith(file("f1", "old-1")),
+			fileOpens: opens,
+			movedKeys: [{ wrappedFek: "moved-1", fekIv: "iv-1" }],
+			failReload: true,
+		});
+		const get = await actions(h);
+		await act(async () => {
+			await get().rotateSecret("hunter2");
+		});
+		await act(async () => {
+			await get().addEntry({ type: "note", name: "after" });
+		});
+		const last = JSON.parse(h.sealed.at(-1) as string) as { files: { wrappedFek: string }[] };
+		expect(last.files.map((f) => f.wrappedFek)).toEqual(["moved-1"]);
 	});
 });
 

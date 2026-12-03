@@ -134,6 +134,36 @@ describe("commit: save a new login (corner prompt, unlocked)", () => {
 	});
 });
 
+// Sealed before the write lock, a new login could land after a key change (Rotate secret, Pair
+// again) under the key that change replaced, and be set aside as unreadable at the next load.
+describe("commit: a new login is sealed inside the write lock", () => {
+	it("reads the vault before sealing the login, not after", async () => {
+		const order: string[] = [];
+		const bg = await loadBackground({
+			sessionSeed: { [TEST_VEK_KEY]: "SEED" },
+			offscreen: (msg) => {
+				if (msg.type === "CRYPTO_DECRYPT_OUTER" || msg.type === "CRYPTO_ENCRYPT")
+					order.push(msg.type);
+				return commitOffscreen(msg);
+			},
+		});
+		await setAutofillIndex(bg, [LOGIN]);
+		const cap = await bg.send(
+			{ type: "CORNER_PROMPT_CAPTURE", payload: { username: "bob", password: "secret" } },
+			pageSender("newsite.com", 5),
+		);
+		order.length = 0;
+		await bg.send(
+			{
+				type: "CORNER_PROMPT_RESPONSE",
+				payload: { promptId: cap.resp.data.promptId, action: "save" },
+			},
+			pageSender("newsite.com", 5),
+		);
+		expect(order.slice(0, 2)).toEqual(["CRYPTO_DECRYPT_OUTER", "CRYPTO_ENCRYPT"]);
+	});
+});
+
 describe("commit: update an existing login (password rotation)", () => {
 	it("rotates the password in the index after a single-candidate update", async () => {
 		const bg = await unlocked();

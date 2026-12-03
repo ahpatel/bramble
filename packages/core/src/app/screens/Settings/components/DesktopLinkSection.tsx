@@ -379,6 +379,8 @@ export function DesktopLinkSection() {
 					<h2 className="text-base font-medium">
 						{outcome === "switch" ? (
 							<Trans>You already share this vault</Trans>
+						) : outcome === "again" ? (
+							<Trans>Pair again</Trans>
 						) : outcome === "ask" ? (
 							<Trans>You have two vaults</Trans>
 						) : outcome === "add" ? (
@@ -419,6 +421,11 @@ export function DesktopLinkSection() {
 										<Trans>
 											This adds the desktop's vault to this browser as a separate one. Your existing
 											vaults stay as they are.
+										</Trans>
+									) : outcome === "again" ? (
+										<Trans>
+											This vault's key was changed in the desktop app. What changed here comes
+											along.
 										</Trans>
 									) : outcome === "combine" ? (
 										<Trans>
@@ -476,6 +483,8 @@ export function DesktopLinkSection() {
 								)
 							) : outcome === "ask" ? (
 								<Trans>Continue</Trans>
+							) : outcome === "again" ? (
+								<Trans>Pair again</Trans>
 							) : (
 								<Trans>Sync</Trans>
 							)}

@@ -15,9 +15,10 @@ export const cornerStyles = html`
 				box-shadow:
 					0 16px 48px rgba(0, 0, 0, 0.5),
 					0 0 0 1px rgba(0, 0, 0, 0.3);
-				font-family:
-					-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+				font-family: system-ui, sans-serif;
 				font-size: calc(13px * var(--tp-text-scale, 1));
+				/* A long unbroken username wraps rather than running off the card. */
+				overflow-wrap: anywhere;
 				color: #fff;
 				text-align: left;
 				letter-spacing: normal;
@@ -30,6 +31,10 @@ export const cornerStyles = html`
 				/* Wider for larger text (--tp-text-scale, content/text-scale.ts), short of the window. */
 				width: calc(360px * min(var(--tp-text-scale, 1), 1.6));
 				max-width: calc(100vw - 24px);
+			}
+			/* Generic families only, buttons included: a page's own @font-face can claim any font name. */
+			button {
+				font-family: inherit;
 			}
 			.tp-head {
 				display: flex;
@@ -62,6 +67,10 @@ export const cornerStyles = html`
 				background: currentColor;
 				-webkit-mask: url(${[brambleGlyphDataUrl]}) center / contain no-repeat;
 				mask: url(${[brambleGlyphDataUrl]}) center / contain no-repeat;
+			}
+			/* Vault text is generated content, which the page's find and selection don't reach. */
+			[data-tp-text]::before {
+				content: attr(data-tp-text);
 			}
 			.tp-choices {
 				display: flex;
@@ -251,11 +260,14 @@ export const cornerStyles = html`
 			.tp-candidate input[type="radio"] {
 				accent-color: #fff;
 			}
+			/* Spans, not divs: Firefox runs a label's generated text together across divs. */
 			.tp-candidate .tp-cand-name {
+				display: block;
 				font-weight: 600;
 				font-size: calc(13px * var(--tp-text-scale, 1));
 			}
 			.tp-candidate .tp-cand-user {
+				display: block;
 				color: rgba(235, 235, 245, 0.7);
 				font-size: calc(12px * var(--tp-text-scale, 1));
 				margin-top: 2px;

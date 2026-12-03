@@ -155,10 +155,26 @@ export async function launch() {
 		await send("input.releaseActions", { context });
 	}
 
+	/** Press at `from`, move to `to` and release, as a person drag-selects text. */
+	async function drag(context, from, to) {
+		const actions = [
+			{ type: "pointerMove", x: Math.round(from.x), y: Math.round(from.y), duration: 0 },
+			{ type: "pointerDown", button: 0 },
+			{ type: "pointerMove", x: Math.round(to.x), y: Math.round(to.y), duration: 200 },
+			{ type: "pointerUp", button: 0 },
+		];
+		await send("input.performActions", {
+			context,
+			actions: [{ type: "pointer", id: "mouse", parameters: { pointerType: "mouse" }, actions }],
+		});
+		await send("input.releaseActions", { context });
+	}
+
 	const browser = {
 		contexts,
 		evaluate,
 		click,
+		drag,
 		activate: (context) => send("browsingContext.activate", { context }),
 		close: (context) => send("browsingContext.close", { context }),
 		goto: (context, url) => send("browsingContext.navigate", { context, url, wait: "complete" }),

@@ -17,6 +17,7 @@ import {
 	encodeEntriesPayload,
 	encodeRoster,
 	hasSignedEntry,
+	keepOpenable,
 	mergeEntriesPayload,
 	mergeRemoteRoster,
 	SYNC_LAST_SYNCED_KEY,
@@ -97,10 +98,12 @@ api.runtime.onMessage.addListener((msg: { type?: string; payload?: { status?: st
 
 on(
 	"SYNC_DISCONNECT",
-	extensionOnly((message) => {
+	extensionOnly(async () => {
 		// Enroll/sync is ending; let the Firefox event page suspend again.
 		releaseEventPage();
-		return sendToOffscreen(message);
+		// Through stopSync, so a group the vault joins next can start sync again.
+		await stopSync();
+		return { ok: true };
 	}),
 );
 
@@ -460,6 +463,22 @@ function offscreenEntryCrypto(vaultId: string): CombineCrypto {
 // writeMerged, so the slots captured there are current.
 export function makeVaultSyncPort(ctx: SyncVaultCtx): VaultSyncPort {
 	let slots: VaultBlob["slots"] = [];
+	const openable: VaultSyncPort["openable"] = async (entries) => {
+		const res = await sendToOffscreen({
+			type: "CRYPTO_CHECK_ENTRIES",
+			vaultId: ctx.vaultId,
+			payload: {
+				entries: entries.map(({ ciphertext, iv, wrappedDek, dekIv }) => ({
+					ciphertext,
+					iv,
+					wrappedDek,
+					dekIv,
+				})),
+			},
+		});
+		if (!res.ok || !Array.isArray(res.data)) throw new Error(res.error ?? "entry check failed");
+		return res.data as boolean[];
+	};
 	return {
 		async readLocal() {
 			const { blob, payload } = await readLocalState(ctx);
@@ -474,11 +493,12 @@ export function makeVaultSyncPort(ctx: SyncVaultCtx): VaultSyncPort {
 			await withVaultWriteLock(async () => {
 				const current = await readLocalState(ctx);
 				slots = current.blob.slots;
+				const kept = await keepOpenable(merged, current.payload, openable);
 				const enc = await sendToOffscreen({
 					type: "CRYPTO_ENCRYPT_OUTER",
 					vaultId: ctx.vaultId,
 					payload: {
-						plaintext: encodeEntriesPayload(mergeEntriesPayload(current.payload, merged)),
+						plaintext: encodeEntriesPayload(mergeEntriesPayload(current.payload, kept)),
 					},
 				});
 				if (!enc.ok || !enc.data) throw new Error(enc.error ?? "outer encrypt failed");
@@ -492,22 +512,7 @@ export function makeVaultSyncPort(ctx: SyncVaultCtx): VaultSyncPort {
 			});
 			await broadcastVaultChanged();
 		},
-		async openable(entries) {
-			const res = await sendToOffscreen({
-				type: "CRYPTO_CHECK_ENTRIES",
-				vaultId: ctx.vaultId,
-				payload: {
-					entries: entries.map(({ ciphertext, iv, wrappedDek, dekIv }) => ({
-						ciphertext,
-						iv,
-						wrappedDek,
-						dekIv,
-					})),
-				},
-			});
-			if (!res.ok || !Array.isArray(res.data)) throw new Error(res.error ?? "entry check failed");
-			return res.data as boolean[];
-		},
+		openable,
 		combineSiblings: (payload, ids) =>
 			combinePayload(payload, offscreenEntryCrypto(ctx.vaultId), ids),
 	};

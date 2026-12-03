@@ -72,12 +72,10 @@ export function dropdownItem({
 	if (compact) {
 		return html`
 		<div class="tp-item tp-item-compact" data-entry-id="${id}" role="option" aria-selected="false">
-			<div class="tp-avatar tp-avatar-compact" aria-hidden="true">
-				${initials(primary)}
-			</div>
+			<div class="tp-avatar tp-avatar-compact" aria-hidden="true" data-tp-text="${initials(primary)}"></div>
 			<div class="tp-text tp-text-compact">
-				<span class="tp-name" title="${primary}">${primary}</span>
-				<span class="tp-user" title="${detail}">${detail}</span>
+				<span class="tp-name" title="${primary}" data-tp-text="${primary}"></span>
+				<span class="tp-user" title="${detail}" data-tp-text="${detail}"></span>
 			</div>
 			<div class="tp-trail">${[badge, open]}</div>
 		</div>
@@ -85,12 +83,10 @@ export function dropdownItem({
 	}
 	return html`
 		<div class="tp-item" data-entry-id="${id}" role="option" aria-selected="false">
-			<div class="tp-avatar" aria-hidden="true">
-				${initials(primary)}
-			</div>
+			<div class="tp-avatar" aria-hidden="true" data-tp-text="${initials(primary)}"></div>
 			<div class="tp-text">
-				<span class="tp-name" title="${primary}">${primary}</span>
-				<span class="tp-user" title="${detail}">${detail}</span>
+				<span class="tp-name" title="${primary}" data-tp-text="${primary}"></span>
+				<span class="tp-user" title="${detail}" data-tp-text="${detail}"></span>
 			</div>
 			<div class="tp-trail">${[badge, open]}</div>
 		</div>

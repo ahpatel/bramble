@@ -59,6 +59,8 @@ interface DetailFieldProps {
 	onCopy: () => void;
 	// An extra control rendered before the copy button (e.g. a show/hide toggle).
 	extraAction?: ReactNode;
+	// One line at every text size, cut short, with the buttons beside it (a website).
+	singleLine?: boolean;
 }
 
 /** One copyable read-only row. Unbordered: its DetailField.Group draws the frame. */
@@ -69,14 +71,18 @@ function DetailFieldItem({
 	copyName,
 	onCopy,
 	extraAction,
+	singleLine,
 }: DetailFieldProps) {
 	const { t } = useLingui();
 	const matched = copyName ? copied === copyName : false;
 	return (
 		// The value keeps 12rem, which grows with the text: with less beside them, the buttons go
-		// under it rather than leave it a few letters a line.
-		<div className="flex flex-wrap items-center gap-2 px-3 py-2.5">
-			<div className="flex-1 min-w-[min(100%,12rem)]">{children}</div>
+		// under it rather than leave it a few letters a line. Basis 0, so a long value alone never
+		// sends them under it.
+		<div className={cn("flex items-center gap-2 px-3 py-2.5", !singleLine && "flex-wrap")}>
+			<div className={cn("flex-1 basis-0", singleLine ? "min-w-0" : "min-w-[min(100%,12rem)]")}>
+				{children}
+			</div>
 			<div className="ml-auto flex items-center gap-2">
 				{extraAction}
 				<Button

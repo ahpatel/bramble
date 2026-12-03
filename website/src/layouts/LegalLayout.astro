@@ -1,6 +1,7 @@
 ---
 import Footer from "@/components/Footer.astro";
 import Header from "@/components/Header.astro";
+import { withHeadingLinks } from "@/heading-links";
 import Layout from "@/layouts/Layout.astro";
 import "@/styles/prose.css";
 
@@ -13,6 +14,7 @@ interface Props {
 }
 
 const { title, description, path, meta } = Astro.props;
+const body = withHeadingLinks(await Astro.slots.render("default"));
 ---
 
 <Layout title={title} description={description} path={path}>
@@ -24,7 +26,7 @@ const { title, description, path, meta } = Astro.props;
 		</header>
 		{Astro.slots.has("lead") && <div class="mb-12"><slot name="lead" /></div>}
 		<article class="prose">
-			<slot />
+			<Fragment set:html={body} />
 		</article>
 	</main>
 	<Footer />

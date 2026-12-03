@@ -237,17 +237,66 @@ export async function clickCornerElement(page: Page, selector: string) {
 	});
 }
 
-/** The text of the corner prompt's `selector`. */
+/** The text of the corner prompt's `selector` as drawn, generated content included. */
 export async function cornerText(page: Page, selector: string): Promise<string> {
 	return withCornerNode(page, selector, async (cdp, nodeId) => {
 		if (!nodeId) throw new Error(`corner prompt has no ${selector}`);
 		const { object } = await cdp.send("DOM.resolveNode", { nodeId });
 		const { result } = await cdp.send("Runtime.callFunctionOn", {
 			objectId: object.objectId,
-			functionDeclaration: "function () { return this.textContent; }",
+			functionDeclaration: `function () {
+				const before = (el) => {
+					const content = getComputedStyle(el, "::before").content;
+					if (content.startsWith("attr(")) return el.getAttribute(content.slice(5, -1).trim()) ?? "";
+					if (!content.startsWith('"')) return "";
+					return content
+						.slice(1, -1)
+						.replace(/\\\\([0-9a-fA-F]{1,6}) ?|\\\\(.)/g, (_, hex, ch) =>
+							hex ? String.fromCodePoint(Number.parseInt(hex, 16)) : ch,
+						);
+				};
+				const walk = (node) =>
+					[...node.childNodes]
+						.map((n) => (n.nodeType === 3 ? n.textContent : n.nodeType === 1 ? before(n) + walk(n) : ""))
+						.join("");
+				return before(this) + walk(this);
+			}`,
 			returnByValue: true,
 		});
 		return String(result.value).trim();
+	});
+}
+
+/** The on-screen box of the corner prompt's `selector`. */
+export async function cornerBox(
+	page: Page,
+	selector: string,
+): Promise<{ x: number; y: number; width: number; height: number }> {
+	return withCornerNode(page, selector, async (cdp, nodeId) => {
+		if (!nodeId) throw new Error(`corner prompt has no ${selector}`);
+		const { quads } = await cdp.send("DOM.getContentQuads", { nodeId });
+		const q = quads[0];
+		if (!q) throw new Error(`${selector} is not rendered`);
+		return { x: q[0]!, y: q[1]!, width: q[4]! - q[0]!, height: q[5]! - q[1]! };
+	});
+}
+
+/** What on the corner prompt's card reaches past the card's right edge, by class or tag. */
+export async function cornerSpills(page: Page): Promise<string[]> {
+	return withCornerNode(page, ".tp-card", async (cdp, nodeId) => {
+		if (!nodeId) throw new Error("corner prompt has no card");
+		const { object } = await cdp.send("DOM.resolveNode", { nodeId });
+		const { result } = await cdp.send("Runtime.callFunctionOn", {
+			objectId: object.objectId,
+			functionDeclaration: `function () {
+				const edge = this.getBoundingClientRect().right;
+				return [...this.querySelectorAll("*")]
+					.filter((el) => [...el.getClientRects()].some((r) => r.right > edge + 0.5))
+					.map((el) => el.getAttribute("class") || el.tagName.toLowerCase());
+			}`,
+			returnByValue: true,
+		});
+		return result.value as string[];
 	});
 }
 

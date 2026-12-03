@@ -384,6 +384,7 @@ export async function startEnrollJoin(opts: {
 	ownEntry: RosterEntry;
 	ownRecord?: AdmissionRecord;
 	password?: string;
+	requirePasswordExchange?: boolean;
 }): Promise<void> {
 	const wasm = await loadSyncCrypto();
 	const { privateKey } = await deviceKeypair();
@@ -397,6 +398,7 @@ export async function startEnrollJoin(opts: {
 		ownEntry: opts.ownEntry,
 		ownRecord: opts.ownRecord,
 		password: opts.password,
+		requirePasswordExchange: opts.requirePasswordExchange,
 		devicePrivB64: privateKey,
 		wasm,
 		report,

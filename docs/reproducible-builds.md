@@ -35,8 +35,10 @@ It builds the tag in `docker/reproducible-build.Dockerfile` and compares every f
   hash, or the `.crx` the Chrome Web Store hands to Chrome. The Chrome Web Store only serves its
   current version, so an older Chrome release is compared with GitHub alone.
 
-`.github/workflows/verify-releases.yml` runs `--live` for both stores and Android every day, so a
-store serving something other than what the source builds would turn up within a day.
+`.github/workflows/verify-releases.yml` runs `--live` for both stores and Android every day at 06:17
+UTC, started by a Cron Trigger on Cloudflare (`services/check-clock`) because GitHub starts this
+repository's scheduled runs hours late. A store serving something other than what the source builds
+would turn up within a day.
 
 **Android** builds in the same base image with `docker/reproducible-android.sh`, which installs what
 the release runner has: Temurin 21, the Android SDK platform 36 and NDK 27.3.13750724, cargo-ndk

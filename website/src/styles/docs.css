@@ -1,4 +1,4 @@
-/* Docs pages: steps, headings with links, keyboard keys, search marks. Tables are in prose.css. */
+/* Docs pages: steps, keyboard keys, search marks. Tables and heading links are in prose.css. */
 
 .docs-prose :is(h2, h3) {
 	position: relative;
@@ -13,19 +13,6 @@
 	.docs-prose :is(h2, h3) {
 		scroll-margin-top: 0;
 	}
-}
-
-.heading-anchor {
-	margin-left: 0.5rem;
-	color: var(--muted-foreground);
-	font-weight: 400;
-	text-decoration: none !important;
-	opacity: 0;
-	transition: opacity 0.15s;
-}
-:is(h2, h3):hover > .heading-anchor,
-.heading-anchor:focus-visible {
-	opacity: 1;
 }
 
 /* Ordered lists are steps: a numbered circle beside each. */

@@ -12,12 +12,15 @@ vi.mock("./lifecycle", () => ({
 
 const {
 	maybeCommitCapture,
+	noteGeneratedPassword,
 	notePasswordEdit,
+	noteUsernameEdit,
 	onPasswordEnter,
 	onSubmit,
 	onSubmitControlClick,
 	resetCaptureState,
 } = await import("./capture");
+const { invalidatePageFields } = await import("./field-model");
 
 // jsdom has no layout, so isRendered() would treat every element as 0x0. Give
 // them a box; visibility is then driven by display/visibility/opacity alone.
@@ -44,6 +47,7 @@ beforeEach(() => {
 	} as DOMRect);
 	safeSendMessage.mockClear();
 	resetCaptureState();
+	invalidatePageFields();
 });
 
 afterEach(() => {
@@ -256,5 +260,173 @@ describe("existing submit paths still emit synchronously", () => {
 		document.getElementById("pass")?.remove();
 		maybeCommitCapture();
 		expect(captures()).toHaveLength(1);
+	});
+});
+
+describe("a suggested password is captured again on submit", () => {
+	let user: HTMLInputElement;
+	let pass: HTMLInputElement;
+
+	beforeEach(() => {
+		document.body.innerHTML = `
+			<form id="f">
+				<input id="user" name="email" type="email" autocomplete="email" />
+				<input id="pass" name="password" type="password" autocomplete="off" />
+				<input id="confirm" name="confirm" type="password" autocomplete="off" />
+				<button type="submit">Create account</button>
+			</form>`;
+		user = document.getElementById("user") as HTMLInputElement;
+		pass = document.getElementById("pass") as HTMLInputElement;
+		pass.value = "Sugg3sted-Pw";
+		(document.getElementById("confirm") as HTMLInputElement).value = "Sugg3sted-Pw";
+		noteGeneratedPassword("Sugg3sted-Pw", true);
+		user.value = "me@example.com";
+	});
+
+	it("carries the username typed after the suggestion was taken", () => {
+		onSubmit();
+		expect(captures()).toEqual([
+			{ username: "me@example.com", password: "Sugg3sted-Pw", newLogin: true, generated: true },
+		]);
+	});
+
+	it("captures again when a rejected signup is resubmitted", () => {
+		onSubmit();
+		user.value = "other@example.com";
+		noteUsernameEdit(user);
+		onSubmit();
+		expect(captures().map((c) => c.username)).toEqual(["me@example.com", "other@example.com"]);
+	});
+
+	it("does not ask again for a resubmit with the same username", () => {
+		onSubmit();
+		onSubmit();
+		expect(captures()).toHaveLength(1);
+	});
+
+	it("sends once when Enter also submits the form", () => {
+		onPasswordEnter("Enter", pass);
+		onSubmit(document.getElementById("f"));
+		expect(captures()).toHaveLength(1);
+	});
+
+	it("asks again for the same username after the suggestion is taken anew", () => {
+		onSubmit();
+		noteGeneratedPassword("Sugg3sted-Pw", true);
+		onSubmit();
+		expect(captures()).toHaveLength(2);
+	});
+
+	it("ignores another form on the page, before and after the signup", () => {
+		document.body.insertAdjacentHTML("beforeend", `<form id="search"><input name="q" /></form>`);
+		const search = document.getElementById("search") as HTMLFormElement;
+		const submit = (form: HTMLElement) =>
+			form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+		submit(search);
+		expect(captures()).toHaveLength(0);
+		submit(document.getElementById("f") as HTMLElement);
+		submit(search);
+		expect(captures()).toHaveLength(1);
+	});
+
+	it("stays quiet once no field holds the suggestion", () => {
+		document.body.innerHTML = `<form><input type="password" value="something-else" /></form>`;
+		onSubmit();
+		expect(captures()).toHaveLength(0);
+	});
+
+	it("gives way to a password the user types over it", () => {
+		pass.value = "my-own-password";
+		(document.getElementById("confirm") as HTMLInputElement).remove();
+		notePasswordEdit(pass);
+		onSubmit();
+		expect(captures()).toHaveLength(1);
+		expect(captures()[0]).not.toHaveProperty("generated");
+		expect(captures()[0]?.password).toBe("my-own-password");
+	});
+
+	it("does not take a hidden mirror of the password as the form having gone", () => {
+		document
+			.getElementById("f")
+			?.insertAdjacentHTML("afterbegin", `<input style="display:none" value="Sugg3sted-Pw" />`);
+		onSubmitControlClick(document.querySelector("button"));
+		maybeCommitCapture();
+		expect(captures()).toHaveLength(0);
+	});
+
+	it("does not resend for a username only a script set", () => {
+		onSubmit();
+		user.value = "page@example.com";
+		onSubmit();
+		expect(captures()).toHaveLength(1);
+	});
+
+	it("does not resend when the page overwrites a typed username", () => {
+		onSubmit();
+		user.value = "typed@example.com";
+		noteUsernameEdit(user);
+		user.value = "page@example.com";
+		onSubmit();
+		expect(captures()).toHaveLength(1);
+	});
+
+	it("ignores a search button, a Cancel outside the form and Enter in another password box", () => {
+		document.body.insertAdjacentHTML(
+			"beforeend",
+			`<form id="search"><input name="q" /><button id="go">Search</button></form>
+			<button id="cancel" type="button">Cancel</button><input id="other" type="password" />`,
+		);
+		onSubmitControlClick(document.getElementById("go"));
+		onSubmitControlClick(document.getElementById("cancel"));
+		onPasswordEnter("Enter", document.getElementById("other"));
+		document.getElementById("f")?.remove();
+		maybeCommitCapture();
+		expect(captures()).toHaveLength(0);
+	});
+
+	it("still captures from the signup's own button", () => {
+		onSubmitControlClick(document.querySelector("#f button"));
+		document.getElementById("f")?.remove();
+		maybeCommitCapture();
+		expect(captures()).toHaveLength(1);
+	});
+
+	it("accepts a submit of a form around a shadow-root field", () => {
+		document.body.innerHTML = `<form id="f"><div id="host"></div></form>`;
+		const root = (document.getElementById("host") as HTMLElement).attachShadow({ mode: "open" });
+		root.innerHTML = `<input type="password" />`;
+		(root.querySelector("input") as HTMLInputElement).value = "Sugg3sted-Pw";
+		invalidatePageFields();
+		onSubmit(document.getElementById("f"));
+		expect(captures()).toHaveLength(1);
+	});
+
+	it("takes the username from the form holding the suggestion", () => {
+		document.body.insertAdjacentHTML(
+			"afterbegin",
+			`<form><input type="email" autocomplete="username" value="signin@example.com" />
+			<input type="password" autocomplete="current-password" /></form>`,
+		);
+		invalidatePageFields();
+		onSubmit(document.getElementById("f"));
+		expect(captures()[0]?.username).toBe("me@example.com");
+	});
+
+	it("keeps that pairing when the password is shown as text", () => {
+		document.body.insertAdjacentHTML(
+			"afterbegin",
+			`<form><input type="email" autocomplete="username" value="signin@example.com" />
+			<input type="password" autocomplete="current-password" /></form>`,
+		);
+		pass.type = "text";
+		invalidatePageFields();
+		onSubmit(document.getElementById("f"));
+		expect(captures()[0]?.username).toBe("me@example.com");
+	});
+
+	it("finds an email field that comes after the password", () => {
+		document.getElementById("f")?.append(user);
+		onSubmit();
+		expect(captures()[0]?.username).toBe("me@example.com");
 	});
 });

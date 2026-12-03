@@ -12,6 +12,7 @@ import { type EntryData, useVault, useVaultActions } from "../../hooks/useVault"
 import { useVaultRegistry } from "../../hooks/useVaultRegistry";
 import type { PlacedAttachment } from "../../import/types";
 import { decodePairingCode } from "../../sync/enrollment";
+import { groupFingerprint } from "../../sync/former-groups";
 import {
 	type LinkFrom,
 	type LinkOutcome,
@@ -182,11 +183,14 @@ export function useDesktopLink({
 	const outcomeFor = useCallback(
 		async (claimed: string, desktop: DesktopVaultSummary | null): Promise<LinkOutcome> => {
 			let shared: string | null = null;
+			// A vault whose group the app's vault left by rotating its key: the same vault.
+			let rekeyed: string | null = null;
 			try {
-				const { groupKey } = decodePairingCode(claimed.trim());
+				const { groupKey, was } = decodePairingCode(claimed.trim());
 				for (const v of vaults) {
 					const g = await storage.getMeta<{ groupKey?: string }>(syncKeyFor("sync.group", v.id));
 					if (g?.groupKey === groupKey) shared = v.id;
+					else if (g?.groupKey && was?.includes(await groupFingerprint(g.groupKey))) rekeyed = v.id;
 				}
 			} catch {
 				// An undecodable code fails later with something specific; do not guess here.
@@ -219,7 +223,13 @@ export function useDesktopLink({
 			setSharedIsOpen(sharesGroup && shared === activeId);
 			// An app that will not say is treated as holding something: asking is the safe side.
 			const desktopSide = desktop?.empty === true ? "empty" : "full";
-			return linkOutcome({ from, browser, desktop: desktopSide, sharesGroup });
+			return linkOutcome({
+				from,
+				browser,
+				desktop: desktopSide,
+				sharesGroup,
+				rekeyed: rekeyed !== null && rekeyed === activeId,
+			});
 		},
 		[vaults, activeId, entries.length, files.length, storage, shell, from],
 	);

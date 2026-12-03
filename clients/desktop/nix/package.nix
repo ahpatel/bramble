@@ -58,7 +58,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     inherit (finalAttrs) pname version src;
     pnpm = pnpm_10;
     fetcherVersion = 3;
-    hash = "sha256-iyPqhXOzpv836NE5HoCeTIzKws5Hw30t6wazKCxK9GM=";
+    hash = "sha256-ImY018syEdvJWplUy6uLLAOvh3G0BJ5wFTkM13z4bsA=";
   };
 
   postPatch = ''

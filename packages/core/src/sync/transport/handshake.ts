@@ -35,7 +35,20 @@ export class HandshakeReadError extends Error {
 	}
 }
 
-async function pump(wasm: PumpWasm, channel: Channel, sessionId: number): Promise<void> {
+/** The other side finished the handshake with a static key other than the one expected. */
+export class UnexpectedPeerError extends Error {
+	constructor() {
+		super("not the expected device");
+		this.name = "UnexpectedPeerError";
+	}
+}
+
+async function pump(
+	wasm: PumpWasm,
+	channel: Channel,
+	sessionId: number,
+	expectRemote?: string,
+): Promise<void> {
 	for (let read = 1, done = false; !done; read++) {
 		const message = await channel.recv();
 		let reply: { message?: string; done: boolean };
@@ -44,20 +57,30 @@ async function pump(wasm: PumpWasm, channel: Channel, sessionId: number): Promis
 		} catch (e) {
 			throw new HandshakeReadError(read, e);
 		}
-		if (reply.message) channel.send(reply.message);
 		done = reply.done;
+		// Before the reply: XX's final message carries this side's static key.
+		if (
+			done &&
+			expectRemote !== undefined &&
+			(await wasm.handshake_remote_static(sessionId)) !== expectRemote
+		) {
+			throw new UnexpectedPeerError();
+		}
+		if (reply.message) channel.send(reply.message);
 	}
 }
 
-/** Run the side that sends the first message (`start` returns its id + first message). */
+/** Run the side that sends the first message (`start` returns its id + first message). With
+ * `expectRemote`, a peer with any other static key gets no final message. */
 export async function runInitiator(
 	wasm: PumpWasm,
 	channel: Channel,
 	start: () => Awaitable<{ sessionId: number; message: string }>,
+	expectRemote?: string,
 ): Promise<Session> {
 	const { sessionId, message } = await start();
 	channel.send(message);
-	await pump(wasm, channel, sessionId);
+	await pump(wasm, channel, sessionId, expectRemote);
 	return { sessionId, remoteStatic: await wasm.handshake_remote_static(sessionId) };
 }
 

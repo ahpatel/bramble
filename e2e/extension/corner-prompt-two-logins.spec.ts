@@ -5,6 +5,7 @@ import {
 	clickCornerAction,
 	clickCornerElement,
 	cornerHas,
+	cornerSpills,
 	cornerText,
 	createVault,
 	lock,
@@ -142,4 +143,28 @@ test("saving while locked overwrites neither login", async ({ context, extension
 	expect(await passwordOf(popup, "example.com")).toContain("Family-New-Pw-2");
 	expect(await passwordOf(popup, "Family account")).toContain("Family-Old-Pw-1");
 	expect(await passwordOf(popup, "Org account")).toContain("Org-Acct-Pw-1");
+});
+
+test("a long username wraps inside the update card, with one login or several", async ({
+	context,
+	extensionId,
+}) => {
+	const long = "a.very.long.unbroken.username.for.testing@subdomain.example.com";
+	const popup = await context.newPage();
+	await createVault(popup, extensionId);
+	await openPopup(popup, extensionId);
+	await addLogin(popup, "Work account", long, "Work-Old-Pw-1");
+
+	const page = await context.newPage();
+	await changePassword(page, "Work-Old-Pw-1", "Work-New-Pw-2");
+	expect(await cornerHas(page, ".tp-candidates")).toBe(false);
+	expect(await cornerSpills(page)).toEqual([]);
+	await clickCornerAction(page, "dismiss");
+
+	await popup.bringToFront();
+	await addLogin(popup, "Org account", "org@example.com", "Org-Acct-Pw-1");
+	await page.bringToFront();
+	await changePassword(page, "Work-Old-Pw-1", "Work-New-Pw-2");
+	expect(await cornerHas(page, ".tp-candidates")).toBe(true);
+	expect(await cornerSpills(page)).toEqual([]);
 });

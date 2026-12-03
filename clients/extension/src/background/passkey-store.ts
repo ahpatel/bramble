@@ -135,12 +135,12 @@ export async function savePlacement(plan: PasskeyPlacement): Promise<void> {
 		if (plan.data.type !== "login") throw new Error("only a login can be placed here");
 		const id = globalThis.crypto.randomUUID();
 		const hlc = await nextStamp();
-		const enc = await encryptEntry(
-			vaultId,
-			stampedPlaintext(id, plan.data satisfies LoginEntryData, undefined, hlc),
-		);
-		const newEnc: EncryptedEntry = { id, ...enc, hlc, ...nextCausal({ hlc, bases: [], held: [] }) };
-		await changeVaultEntries(vaultId, async (entries) => [...entries, newEnc]);
+		const data: LoginEntryData = plan.data;
+		// Sealed inside the write lock: see corner-prompt's new login.
+		await changeVaultEntries(vaultId, async (entries) => {
+			const enc = await encryptEntry(vaultId, stampedPlaintext(id, data, undefined, hlc));
+			return [...entries, { id, ...enc, hlc, ...nextCausal({ hlc, bases: [], held: [] }) }];
+		});
 		// Best-effort: surface the new login for autofill before the next rehydrate.
 		await addLoginEntry({
 			type: "login",

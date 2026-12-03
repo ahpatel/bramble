@@ -23,10 +23,10 @@ function initialsOf(label: string): string {
  *  credentialId (get) or the login id / "new" (create); the content script reads it as `choice`. */
 function choiceRow(value: string, primary: string, sub: string | undefined) {
 	return html`<button type="button" class="tp-choice" data-tp-action="passkey-pick" data-tp-value="${value}">
-		<span class="tp-avatar">${initialsOf(primary)}</span>
+		<span class="tp-avatar" data-tp-text="${initialsOf(primary)}"></span>
 		<span class="tp-choice-text">
-			<span class="tp-choice-primary">${primary}</span>
-			${sub ? [html`<span class="tp-choice-sub">${sub}</span>`] : []}
+			<span class="tp-choice-primary" data-tp-text="${primary}"></span>
+			${sub ? [html`<span class="tp-choice-sub" data-tp-text="${sub}"></span>`] : []}
 		</span>
 		${[chevron]}
 	</button>`;
@@ -96,7 +96,7 @@ export function savePasskeyBody({
 		const rows: string[] = [];
 		if (existingLoginName) {
 			rows.push(
-				html`<div class="tp-row"><div class="tp-label">${t("passkeyAddsTo")}</div><div>${existingLoginName}</div></div>`,
+				html`<div class="tp-row"><div class="tp-label">${t("passkeyAddsTo")}</div><div data-tp-text="${existingLoginName}"></div></div>`,
 			);
 		}
 		if (userName) {

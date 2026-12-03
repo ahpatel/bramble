@@ -76,6 +76,8 @@ export const EnrollJoinMsgSchema = z.object({
 	password: z.string().optional(),
 	/** The invite came from the desktop app over the link: join over the link's enroll room. */
 	viaLink: z.boolean().optional(),
+	/** Refuse an inviter that skips the password exchange (pairing again). */
+	requirePasswordExchange: z.boolean().optional(),
 });
 
 /** offscreen -> background: a peer's entries payload (JSON) to merge locally. */

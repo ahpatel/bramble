@@ -720,7 +720,8 @@ top-right card offering to save or update.
   response. A stale prompt (vault locked then unlocked, page restored from
   bfcache) cannot commit, because its id no longer matches the live stash.
 - An `update-login` prompt lists candidate logins whose stored password differs
-  from the submitted one. More than one candidate shows a radio group.
+  from the submitted one. More than one candidate shows a radio group. When the
+  update would change a username, the card shows the one it will write.
 - On `save`, an unambiguous single update-candidate is upgraded to an update;
   multiple candidates mean the user explicitly chose "Save", so it stays a new
   entry (supports multiple accounts on one site).
@@ -732,6 +733,67 @@ stashed per registrable domain in `chrome.storage.session`; if the page navigate
 away before the prompt is shown, the next page picks the stash back up. The
 commit itself goes through the background, which writes directly to
 `chrome.storage.local` (headless, no gesture; see [storage.md](storage.md)).
+
+A site that replaces `<body>` after a submit takes the card with it, so a save or
+update card is put back until answered. This is capped, so a page that keeps
+removing it cannot loop with the content script. Passkey cards are not put back.
+A redirect to another registrable domain still leaves the card behind, because the
+stash is keyed to the domain that was captured.
+
+### Typing on the card
+
+The card sits in a closed shadow root in the page. That hides its DOM from the
+page and nothing else. The events a browser dispatches for a keystroke are
+composed: they pass through the page's `window` and `document` on the way in and
+on the way out, retargeted to the card's host. With the Username box in that
+shadow root, a page heard every key typed into it (`keydown` through `input`,
+each carrying the character) from a listener at `window` capture, which runs
+before anything inside the card can call `stopPropagation`. It could also read
+the box whole (`document.execCommand("selectAll")`, then `getSelection()`) and
+write into it (`execCommand("insertText")`), because the box belonged to the
+page's document. A Discourse forum answering "c" with its composer is how it was
+noticed.
+
+So the box the user types in is an **extension-origin frame**
+(`corner-field.html`, `corner-field.ts`), the same boundary the picker has: a
+keystroke inside a cross-origin frame never reaches the parent document, and the
+page can neither select in the frame nor edit it. The card keeps a read-only
+copy of the box in its own shadow root and shows that until the frame reports
+in. Where the frame cannot load, the read-only box is what stays: the captured
+username still saves, and can be corrected in the vault afterwards. Chromium
+blocks the frame under `Cross-Origin-Embedder-Policy`; Firefox 160 loads it
+there, and under a `frame-src 'none'` CSP too.
+
+The frame and the card do not talk over the page's window, which the page
+shares. Everything the frame says rides extension messaging, which a page can
+neither read nor forge:
+
+- The card mounts the frame with a random `id` in its url, known to nothing else
+  in the tab.
+- The frame sends `CORNER_FIELD` to the background, which passes the payload to
+  the tab's top frame, where the card is (`cornerFieldRelay`). It is a relay
+  because Firefox gives an embedded extension frame no `tabs` API. The background
+  takes the message only from `corner-field.html` framed in a tab, and forwards
+  nothing but the payload.
+- `open` is answered with the captured username. The frame shows it and reports
+  `value`, and the card swaps the frame in on that first report. Every edit is
+  another `value`.
+- **Save** wants the text as it stands at the click, and a report still in
+  flight would cost the last keystroke. The card posts a counter to the frame
+  (`CORNER_FIELD_FLUSH`, the one thing sent over a window, and it carries
+  nothing), waits for the `value` that echoes it, and only then replies to the
+  background. If none comes within a second it saves the last text reported.
+
+A page can embed `corner-field.html` itself, since it is web-accessible. Such a
+copy has no `id` a card answers to, and the page cannot read what is typed into
+it either.
+
+Moving the card's host element reloads the frame inside it, which any page
+script may do. `open` then returns the text last reported, not the captured
+username, so the typing survives.
+
+`e2e/extension/corner-prompt-typing.spec.ts` holds this with a page that listens
+from its first script, at `window` capture.
 
 ### Suppressing the browser's own dropdown, without blinding ourselves
 
@@ -792,6 +854,28 @@ The **in-field mark** is deliberately not an iframe: it has to sit inside the fi
 it holds no rows, ids or secrets. It is a page-DOM host with a closed shadow root
 (`host.shadowRoot === null`), so the page cannot read the mark, the hint or the chip text. A page can cover it or remove it, which costs the user an affordance, never a fill: the mark
 only opens the list, and the list's own origin boundary and trusted-click gate are unchanged.
+
+The closed-shadow fallback's rows and the corner cards draw vault text (entry
+names and their initials, usernames, a card's `•••• 1234`, a suggested
+password, the passkey card's accounts, an alias provider's error message) as
+**CSS generated content**: the markup holds it in a `data-tp-text` attribute,
+and `[data-tp-text]::before { content: attr(data-tp-text) }` draws it. None of
+it is a text node in the page's document, so the page's text search
+(`window.find`) doesn't match it and a user's drag-selection can't take it,
+while assistive technology still reads it. Firefox runs a label's generated
+text together across `<div>`s, so the update card's lines are block `<span>`s,
+which keeps each radio's name spaced. Text that comes from the vault or the
+extension goes the same way on these surfaces: `drawn-text.dom.test.ts` allows
+only labels, symbols and the page's own words as text, and
+`e2e/extension/page-ui-text.spec.ts` and `e2e/firefox/page-ui-text.mjs` check
+the real UI.
+
+The same surfaces name only generic font families (`system-ui`, `sans-serif`,
+`monospace`), and their buttons inherit them. A page's own `@font-face` can take
+any family name, and a face it declares under one our UI draws with loads for
+the characters drawn, which the page sees in `document.fonts`. `ui-monospace`
+is no exception in Chromium, which has no such keyword. `page-fonts.test.ts`
+holds the stylesheets to this, and the two e2e files check it in the browsers.
 
 The iframe holds **no secrets**. It receives only summaries (name + masked
 secondary) over `postMessage` and reports the user's pick back; the fill still
@@ -1071,12 +1155,35 @@ The suggestion is generated **in the content script** and passed to the iframe a
 render data, never fetched from the vault. Choosing it (`UI_USE_SUGGESTED`, gated
 by the same anti-clickjacking `pickIsTrustworthy` check as a secret pick):
 
-1. fills the new-password field and any confirm sibling (`fillPasswordFields`,
-   which records the value so a later real submit won't re-prompt), leaving a
-   change form's current-password box for the user, and
+1. fills the new-password field and any confirm sibling (`fillPasswordFields`),
+   leaving a change form's current-password box for the user,
 2. fires a `CORNER_PROMPT_CAPTURE` with whatever username/email the user already
    typed plus the generated password, reusing the entire corner-prompt save path
-   above (including the navigation-surviving stash).
+   above (including the navigation-surviving stash), and
+3. records the password with `noteGeneratedPassword`, so the real submit captures
+   it again.
+
+The second capture exists because the first is early: the username is often not
+typed yet, and the card may be dismissed or lost before the account exists. So
+the first submit captures even if the pick-time card was dismissed.
+
+It fires only while a field on the page still holds the suggestion, and takes the
+username paired with that field (`usernameFieldFor`: the nearest text input
+before it, which also works once a show-password toggle makes it a text field,
+else an `autocomplete` username or email field or a lone email field in the same
+form), not the page's main login form. A submit or button click counts only for the form holding the suggestion,
+and Enter only in a password box that holds it. A `type="button"` Cancel inside
+that form, or any button on a page with no forms, cannot be told from a submit
+and still counts.
+
+It stays pending so a rejected signup can be resubmitted, but after the first
+submit only a username the user typed, and changed, captures again. That drops
+the double send when Enter submits the form, respects a card dismissed since, and
+stops a page script raising the card by assigning the username field's value.
+
+Both captures are flagged `generated`. A random 20-character password identifies
+its login, so once it is saved the background says nothing, or offers an update
+if the username has changed.
 
 The corner prompt's own dedupe then decides the rest: on a signup form (no matching
 login) it offers **Save**; on a change-password form (an existing login for the

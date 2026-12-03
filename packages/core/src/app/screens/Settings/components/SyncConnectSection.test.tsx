@@ -798,3 +798,20 @@ describe("what each device needs", () => {
 		expect(screen.getByLabelText("Master password")).toBeTruthy();
 	});
 });
+
+// Pairing again holds this vault's group out of storage while the key changes, so the panel drops to
+// its not-in-a-group view. The dialog has to outlast that: it shows the symbols to compare and
+// any error.
+describe("Pair again", () => {
+	it("stays open while the group is held out of storage", async () => {
+		const opts: { group?: unknown } = { group: groupOf("me", "peer") };
+		const { emit } = mount(opts);
+		fireEvent.click(await screen.findByRole("button", { name: "Pair again" }));
+		expect(screen.getByRole("dialog")).toBeTruthy();
+		opts.group = undefined;
+		emit({ kind: "roster" } as SyncEvent);
+		await waitFor(() => expect(screen.queryByRole("button", { name: "Disconnect" })).toBeNull());
+		expect(screen.getByRole("dialog")).toBeTruthy();
+		expect(screen.getByPlaceholderText(/Paste the code from your other device/i)).toBeTruthy();
+	});
+});

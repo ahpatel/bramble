@@ -414,6 +414,10 @@ msgstr "30 secondi"
 msgid "5 minutes"
 msgstr "5 minuti"
 
+#: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
+msgid "A browser linked to this app: in its Desktop app settings, choose Disconnect, then Link."
+msgstr "Un browser collegato a quest'app: nelle impostazioni dell'app desktop, scelga Disconnetti, quindi Collega."
+
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "A card number is 12 to 19 digits."
 msgstr "Un numero di carta contiene da 12 a 19 cifre."
@@ -1263,6 +1267,10 @@ msgstr "Cambiare la password principale"
 msgid "Changed on two devices before they synced"
 msgstr "Modificato su due dispositivi prima della sincronizzazione"
 
+#: packages/core/src/hooks/useVault.tsx
+msgid "Changing the key isn't available here for a vault with attachments."
+msgstr "La modifica della chiave non è disponibile qui per una cassaforte con allegati."
+
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
 msgid "Check"
 msgstr "Controllare"
@@ -1301,6 +1309,7 @@ msgstr "Verifica che questi corrispondano a {0}"
 msgid "Check these match your desktop app"
 msgstr "Verifica che questi corrispondano all'app desktop"
 
+#: packages/core/src/app/screens/Settings/components/PairAgain.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
 #: packages/core/src/app/screens/VaultSetup/VaultSetup.tsx
 msgid "Check this matches"
@@ -1903,7 +1912,6 @@ msgstr "Giornaliero"
 msgid "Dark"
 msgstr "Modalità scura"
 
-
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Default password manager"
 msgstr "Gestore di password predefinito"
@@ -2476,8 +2484,12 @@ msgid "Generate a new code"
 msgstr "Generare un nuovo codice"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Generate a one-time pairing code and listen for a device to join. No vault secrets in the code."
-msgstr "Genera un codice di accoppiamento usa e getta e ascolta i dispositivi che si uniscono. Nessun segreto del vault nel codice."
+#~ msgid "Generate a one-time pairing code and listen for a device to join. No vault secrets in the code."
+#~ msgstr "Genera un codice di accoppiamento usa e getta e ascolta i dispositivi che si uniscono. Nessun segreto del vault nel codice."
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Generate a one-time pairing code for a new device. Keep it private while it's on screen."
+msgstr "Generi un codice di abbinamento monouso per un nuovo dispositivo. Lo tenga privato mentre è visualizzato."
 
 #: packages/core/src/app/components/PasswordGenerator.tsx
 msgid "Generate another"
@@ -3126,6 +3138,10 @@ msgstr "Login salvato per {0}"
 #~ msgid "Look up a site"
 #~ msgstr "Cercare un sito"
 
+#: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
+msgid "Lost a device? A new key keeps it, and any copy of this vault taken so far, from opening what you save from now on."
+msgstr "Ha perso un dispositivo? Una nuova chiave impedisce al dispositivo smarrito e a qualsiasi copia di questa cassaforte creata finora di aprire ciò che Lei salverà d'ora in poi."
+
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 msgid "Mailbox"
 msgstr "Casella"
@@ -3705,9 +3721,19 @@ msgstr "Tempo pagato terminato il {date}"
 msgid "Paid time ends {date}"
 msgstr "Tempo pagato termina il {date}"
 
+#: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
+#: packages/core/src/app/screens/Settings/components/PairAgain.tsx
+#: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
+msgid "Pair again"
+msgstr "Associare di nuovo"
+
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Pair with another device"
 msgstr "Abbina con un altro dispositivo"
+
+#: packages/core/src/hooks/useVault.tsx
+msgid "Pairing again failed and nothing was changed. Unlock and try again."
+msgstr "La nuova associazione non è riuscita e non è stato modificato nulla. Sblocchi e riprovi."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
@@ -4160,8 +4186,8 @@ msgstr "Sostituita {0}"
 #~ msgstr "Sostituisce il codice"
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
-msgid "Replaces the key everything in this vault is encrypted with. Worth doing if you believe a copy of the vault file has been exposed, since anything taken before cannot be opened with the new key."
-msgstr "Sostituisce la chiave con cui è crittografato l'intero Vault. Consigliato se si ritiene che una copia del file del Vault sia stata esposta, poiché i dati sottratti in precedenza non possono essere aperti con la nuova chiave."
+#~ msgid "Replaces the key everything in this vault is encrypted with. Worth doing if you believe a copy of the vault file has been exposed, since anything taken before cannot be opened with the new key."
+#~ msgstr "Sostituisce la chiave con cui è crittografato l'intero Vault. Consigliato se si ritiene che una copia del file del Vault sia stata esposta, poiché i dati sottratti in precedenza non possono essere aperti con la nuova chiave."
 
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Replacing…"
@@ -4269,8 +4295,8 @@ msgid "Rotate this vault's secret"
 msgstr "Ruotare il segreto di questo Vault"
 
 #: packages/core/src/hooks/useVault.tsx
-msgid "Rotating the key isn't available yet for a vault with attachments."
-msgstr "La rotazione della chiave non è ancora disponibile per una cassaforte con allegati."
+#~ msgid "Rotating the key isn't available yet for a vault with attachments."
+#~ msgstr "La rotazione della chiave non è ancora disponibile per una cassaforte con allegati."
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 msgid "Rotating…"
@@ -4410,8 +4436,12 @@ msgid "Scan the QR on a site's 2FA page, or paste an otpauth:// URI or setup key
 msgstr "Scansiona il QR sulla pagina di 2FA di un sito, oppure incolla un URI otpauth:// o la chiave di configurazione."
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Scan this on your other device, or copy the code below. Keep it private: anyone who sees it while this window is open could try to join. You'll confirm a matching number on both devices before anything is sent."
-msgstr "Scansionare questo sull'altro dispositivo o copiare il codice qui sotto. Mantenerlo privato: chiunque lo veda mentre questa finestra è aperta potrebbe tentare di unirsi. Confermerà un numero corrispondente su entrambi i dispositivi prima che venga inviata qualsiasi cosa."
+#~ msgid "Scan this on your other device, or copy the code below. Keep it private: anyone who sees it while this window is open could try to join. You'll confirm a matching number on both devices before anything is sent."
+#~ msgstr "Scansionare questo sull'altro dispositivo o copiare il codice qui sotto. Mantenerlo privato: chiunque lo veda mentre questa finestra è aperta potrebbe tentare di unirsi. Confermerà un numero corrispondente su entrambi i dispositivi prima che venga inviata qualsiasi cosa."
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Scan this on your other device, or copy the code below. Keep it private: anyone who sees it while this window is open could try to join. You'll confirm matching symbols on both devices before your vault is sent."
+msgstr "Esegua la scansione di questo codice sull'altro dispositivo, oppure copi il codice sottostante. Lo tenga privato: chiunque lo veda mentre questa finestra è aperta potrebbe tentare di unirsi. Confermerà i simboli corrispondenti su entrambi i dispositivi prima che la cassaforte venga inviata."
 
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Scanning…"
@@ -4485,6 +4515,10 @@ msgstr "Chiave di sicurezza"
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 #~ msgid "Security keys"
 #~ msgstr "Chiavi di sicurezza"
+
+#: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
+msgid "Security keys and biometric unlock are turned off. Your master password keeps working."
+msgstr "Le chiavi di sicurezza e lo sblocco biometrico sono disattivati. La password principale continua a funzionare."
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 #~ msgid "Security keys are removed from this vault and have to be added again. Your master password keeps working."
@@ -4956,8 +4990,8 @@ msgid "Tap your key…"
 msgstr "Tappi la sua chiave..."
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
-msgid "Tap-to-unlock keys are removed from this vault and have to be added again. Your master password keeps working."
-msgstr "Le chiavi di sblocco tramite tocco vengono rimosse da questa cassaforte e devono essere aggiunte di nuovo. La password principale continua a funzionare."
+#~ msgid "Tap-to-unlock keys are removed from this vault and have to be added again. Your master password keeps working."
+#~ msgstr "Le chiavi di sblocco tramite tocco vengono rimosse da questa cassaforte e devono essere aggiunte di nuovo. La password principale continua a funzionare."
 
 #: packages/core/src/app/components/VaultColorPicker.tsx
 msgid "Teal"
@@ -4982,6 +5016,14 @@ msgstr "Dimensione testo"
 #: packages/core/src/app/screens/Settings/components/BrowserUnlockKeysSection.tsx
 msgid "That browser asks for its master password next time. Remove the key in that browser too."
 msgstr "Quel browser richiederà la password principale la prossima volta. Rimuova anche la chiave in quel browser."
+
+#: packages/core/src/hooks/useVault.tsx
+msgid "That code is for {name}, whose key was changed on another device. Open {name}, then choose Pair again in Settings > Sync."
+msgstr "Quel codice è per {name}, la cui chiave è stata modificata su un altro dispositivo. Apra {name}, quindi scelga Associare di nuovo in Impostazioni > Sincronizzazione."
+
+#: packages/core/src/hooks/useVault.tsx
+msgid "That code is for a different vault. To add that vault here, add a vault and choose Join a device."
+msgstr "Quel codice è per una cassaforte diversa. Per aggiungere quella cassaforte qui, aggiunga una cassaforte e scelga Unirsi a un dispositivo."
 
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "That does not look like a domain. Enter it on its own, like example.com, with no @ and no https://"
@@ -5374,6 +5416,18 @@ msgstr "Questo dispositivo non può verificare nuovi dispositivi."
 msgid "This device doesn't trust the mailbox's certificate"
 msgstr "Questo dispositivo non considera attendibile il certificato della casella di posta"
 
+#: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
+msgid "This device has left sync. To bring another device back, add it here from Device sync, then choose Pair again on it."
+msgstr "Questo dispositivo è uscito dalla sincronizzazione. Per riportare un altro dispositivo, lo aggiunga qui da Sincronizzazione dispositivi, quindi scelga Associare di nuovo su di esso."
+
+#: packages/core/src/hooks/useVault.tsx
+msgid "This device is already in that sync group."
+msgstr "Questo dispositivo è già presente in quel gruppo di sincronizzazione."
+
+#: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
+msgid "This device leaves sync. Pair your other devices again from Device sync: what they changed meanwhile comes along. A lost device stays out."
+msgstr "Questo dispositivo esce dalla sincronizzazione. Associ di nuovo gli altri dispositivi da Sincronizzazione dispositivi: le modifiche apportate nel frattempo verranno integrate. Un dispositivo smarrito resta escluso."
+
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 msgid "This device needs an https:// address for the mailbox"
 msgstr "Questo dispositivo richiede un indirizzo https:// per la casella di posta"
@@ -5475,6 +5529,10 @@ msgstr "Le voci di questa cassaforte non sono state copiate nella cassaforte del
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "This vault's folder: {folder}"
 msgstr "Cartella di questa cassaforte: {folder}"
+
+#: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
+msgid "This vault's key was changed in the desktop app. What changed here comes along."
+msgstr "La chiave di questa cassaforte è stata modificata nell'app desktop. Le modifiche apportate qui verranno integrate."
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
@@ -5726,6 +5784,10 @@ msgid "Unlock the vault before generating an emergency code."
 msgstr "Sblocchi la cassaforte prima di generare un codice di emergenza."
 
 #: packages/core/src/hooks/useVault.tsx
+msgid "Unlock the vault before pairing it again."
+msgstr "Sblocchi la cassaforte prima di associarla di nuovo."
+
+#: packages/core/src/hooks/useVault.tsx
 msgid "Unlock the vault before rotating."
 msgstr "Sblocchi il Vault prima di ruotare."
 
@@ -5899,6 +5961,14 @@ msgstr "Aggiornamenti"
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Use {currentSite}"
 msgstr "Usare {currentSite}"
+
+#: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
+msgid "Use a code from a device that has this vault's new key. What changed here comes along."
+msgstr "Utilizzi un codice da un dispositivo che dispone della nuova chiave di questo vault. Le modifiche apportate qui verranno incluse."
+
+#: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
+#~ msgid "Use a code from the device where this vault's key was changed. What changed here comes along."
+#~ msgstr "Utilizzi un codice dal dispositivo in cui è stata modificata la chiave di questa cassaforte. Le modifiche apportate qui verranno integrate."
 
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Use a different language from your system"
@@ -6315,13 +6385,14 @@ msgstr "Nuovo codice di emergenza"
 #~ msgid "Your other device is showing a number. Confirm it there only if it matches this one."
 #~ msgstr "L'altro dispositivo sta mostrando un numero. Lo confermi lì solo se corrisponde a questo."
 
+#: packages/core/src/app/screens/Settings/components/PairAgain.tsx
 #: packages/core/src/app/screens/VaultSetup/VaultSetup.tsx
 msgid "Your other device is showing the same symbols. Confirm it there only if they match these."
 msgstr "L’altro dispositivo sta mostrando gli stessi simboli. Confermi lì solo se corrispondono a questi."
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
-msgid "Your other devices can no longer read this vault. Pair each of them again from Device sync."
-msgstr "I suoi altri dispositivi non possono più leggere questo Vault. Li associ di nuovo da Sincronizzazione dispositivi."
+#~ msgid "Your other devices can no longer read this vault. Pair each of them again from Device sync."
+#~ msgstr "I suoi altri dispositivi non possono più leggere questo Vault. Li associ di nuovo da Sincronizzazione dispositivi."
 
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 msgid "Your other devices keep using it. Off here, this device syncs only when it's online with them."
@@ -6332,8 +6403,8 @@ msgid "Your other devices still use the old master password. Change it there too
 msgstr "Gli altri dispositivi utilizzano ancora la vecchia password principale. Cambiarla anche lì."
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
-msgid "Your other devices stop being able to read this vault. They all share the key being replaced, so each one has to be paired again from Device sync."
-msgstr "I suoi altri dispositivi smetteranno di poter leggere questo Vault. Condividono tutti la chiave che viene sostituita, per cui ognuno dovrà essere associato di nuovo da Sincronizzazione dispositivi."
+#~ msgid "Your other devices stop being able to read this vault. They all share the key being replaced, so each one has to be paired again from Device sync."
+#~ msgstr "I suoi altri dispositivi smetteranno di poter leggere questo Vault. Condividono tutti la chiave che viene sostituita, per cui ognuno dovrà essere associato di nuovo da Sincronizzazione dispositivi."
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 #~ msgid "your passcode"

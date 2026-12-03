@@ -103,44 +103,54 @@ const features = [
     },
 ];
 
+// `id` names the question in links to it (/#faq-<id>), so keep it when the wording changes.
 // `link` is appended to the answer, for the rare one that should point somewhere.
-const faqs: { q: string; a: string; link?: { href: string; label: string } }[] =
+const faqs: { id: string; q: string; a: string; link?: { href: string; label: string } }[] =
     [
         {
+            id: "free",
             q: "Is Bramble really free?",
             a: "Yes. Bramble is free and open source, sync between your devices included, with no account to create. The one thing for sale is Bramble's optional mailbox, at $2 a month, which supports the project and pays for security audits. You can also run your own for free.",
             link: { href: "/donate", label: "Donations keep it going." },
         },
         {
+            id: "forgot-master-password",
             q: "What happens if I forget my master password?",
             a: "Bramble holds no copy of your master password or the keys derived from it, so it cannot reset it for you. If you set up an emergency code (called a recovery code in older versions) or a security key you can use those to regain access. If you lose your master password and every recovery method, the vault cannot be decrypted by you, by us, or by anyone. That is the trade-off for there being no backdoor.",
         },
         {
+            id: "where-data-is-stored",
             q: "Where is my data stored?",
             a: "Only on your devices. In the browser that means your browser's private extension storage and/or a vault file you pick. On mobile it means the app's private, encrypted-at-rest storage. There is no Bramble cloud.",
         },
         {
+            id: "servers",
             q: "Does anything get sent to your servers?",
             a: "By default, only an update check in the desktop and mobile apps, which you can turn off. Three optional features reach servers we run or chose, once you turn them on: the breach check (which sends only a partial password hash via k-anonymity), device sync (whose signaling relay only helps your devices connect and never receives your vault, passwords, or keys), and Bramble's mailbox (which holds encrypted changes it can't read until your other devices collect them).",
             link: { href: "/privacy", label: "The privacy policy has the details." },
         },
         {
+            id: "sync-without-a-cloud",
             q: "How does sync work without a cloud?",
             a: "Your devices connect directly to each other and exchange the vault over an encrypted, mutually authenticated channel. A signaling relay passes brief connection details so they can find each other, but the vault stays end-to-end encrypted under a key only your devices hold.",
         },
         {
+            id: "edits-on-two-devices",
             q: "What if I edit the same login on two devices?",
             a: "Each entry syncs on its own, so edits to different entries always combine. Edits to the same entry combine too when they changed different parts, like the password on your phone and the notes on your laptop. If both changed the same part, the entry is marked as a conflict and you choose which version to keep, or keep both. Every device settles on the same result.",
         },
         {
+            id: "devices-online",
             q: "Do my devices need to be online at the same time?",
             a: "Not with a mailbox. A mailbox, Bramble's for $2 a month or one you run yourself, holds your encrypted changes until your other devices collect them, and can't read them. That's sync as seamless as a cloud service's, without a cloud keeping your vault. Without one, two devices sync when both are online and unlocked, so leave the desktop app running in your tray and your other devices always have something to sync with.",
         },
         {
+            id: "open-source",
             q: "Is it open source?",
             a: "Yes, the whole thing. The code lives on GitHub, so you can read it, build it yourself, or point sync at your own relay.",
         },
         {
+            id: "google-play",
             q: "Why isn't Bramble on the Google Play Store?",
             a: "Because we don't want to help normalise Google's lockdown of Android. The Android build carries no Play Services and nothing else from Google: it is a signed APK you install yourself, and every release is published on GitHub. The campaign against that lockdown makes the case better than we can:",
             link: {
@@ -492,8 +502,8 @@ const faqs: { q: string; a: string; link?: { href: string; label: string } }[] =
                     </h2>
                 </div>
                 <Accordion type="single" class="mt-10">
-                    {faqs.map((faq, i) => (
-                        <AccordionItem value={`faq-${i}`}>
+                    {faqs.map((faq) => (
+                        <AccordionItem value={faq.id} id={`faq-${faq.id}`}>
                             <AccordionTrigger>{faq.q}</AccordionTrigger>
                             <AccordionContent class="text-pretty">
                                 {faq.a}

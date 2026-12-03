@@ -15,6 +15,7 @@ import { Badge } from "@/components/starwind/badge";
 import { LINKS } from "@/consts";
 import { DOC_KINDS, type Doc, docHref, sectionOf, updatedOn } from "@/docs";
 import Layout from "@/layouts/Layout.astro";
+import { withHeadingLinks } from "@/heading-links";
 import { formatPostDate } from "@/posts";
 import "@/styles/prose.css";
 import "@/styles/docs.css";
@@ -33,6 +34,7 @@ const at = docs.findIndex((d) => d.id === doc.id);
 const prev = docs[at - 1];
 const next = docs[at + 1];
 const editUrl = `${LINKS.github}/edit/main/website/src/content/docs/${doc.id}.mdx`;
+const body = withHeadingLinks(await Astro.slots.render("default"));
 ---
 
 <Layout title={title} description={description} path={docHref(doc)}>
@@ -98,7 +100,7 @@ const editUrl = `${LINKS.github}/edit/main/website/src/content/docs/${doc.id}.md
 			</header>
 
 			<article class="prose docs-prose" data-docs-article aria-label={title}>
-				<slot />
+				<Fragment set:html={body} />
 			</article>
 
 			<div
@@ -165,23 +167,6 @@ const editUrl = `${LINKS.github}/edit/main/website/src/content/docs/${doc.id}.md
 </Layout>
 
 <script>
-	// A link on every section heading, so a reply can point at the exact step.
-	for (const h of document.querySelectorAll<HTMLElement>(
-		"[data-docs-article] :is(h2, h3)[id]",
-	)) {
-		const a = document.createElement("a");
-		a.href = `#${h.id}`;
-		a.className = "heading-anchor";
-		a.setAttribute("aria-label", `Link to “${h.textContent}”`);
-		a.textContent = "#";
-		// The heading is named by its text alone, or the link would be read as part of it.
-		const title = document.createElement("span");
-		title.id = `${h.id}-title`;
-		title.append(...h.childNodes);
-		h.append(title, a);
-		h.setAttribute("aria-labelledby", title.id);
-	}
-
 	// Safari stops exposing a list once list-style is none, which the numbered steps use.
 	for (const ol of document.querySelectorAll("[data-docs-article] ol")) {
 		ol.setAttribute("role", "list");

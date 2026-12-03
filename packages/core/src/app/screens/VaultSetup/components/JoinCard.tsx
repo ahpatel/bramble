@@ -14,11 +14,13 @@ interface JoinCardProps {
 	/** A join failure reported by the async join effect (password mismatch, transfer error). */
 	error: string | null;
 	mobile?: boolean;
+	/** Pairing a vault here again after its key was changed, rather than joining as a new one. */
+	again?: boolean;
 }
 
 /** Pairing-code + master-password form: creates a NEW vault on this device by pairing to an
  * existing one and syncing its vault over. See docs/multiple-vaults.md. */
-export function JoinCard({ onJoin, busy, error, mobile }: JoinCardProps) {
+export function JoinCard({ onJoin, busy, error, mobile, again }: JoinCardProps) {
 	const { t } = useLingui();
 	const { shell } = usePlatform();
 	// Camera scan of the pairing QR (mobile only; extension pastes).
@@ -75,7 +77,7 @@ export function JoinCard({ onJoin, busy, error, mobile }: JoinCardProps) {
 				<div className="px-5 py-3 border-b border-border/50">
 					<h3 className={`flex items-center gap-2 ${mobile ? "text-base" : "text-sm"}`}>
 						<Users className="w-4 h-4 text-primary" />
-						<Trans>Pair with another device</Trans>
+						{again ? <Trans>Pair again</Trans> : <Trans>Pair with another device</Trans>}
 					</h3>
 				</div>
 				<div className="p-5 space-y-4">
@@ -157,10 +159,17 @@ export function JoinCard({ onJoin, busy, error, mobile }: JoinCardProps) {
 						onChange={(e) => setPassword(e.target.value)}
 					/>
 					<div className="rounded-md p-3 bg-muted/40 border border-border/50 text-xs text-muted-foreground">
-						<Trans>
-							This creates a new vault on this device and syncs it from your other device. Use the
-							same master password as that device.
-						</Trans>
+						{again ? (
+							<Trans>
+								Use a code from a device that has this vault's new key. What changed here comes
+								along.
+							</Trans>
+						) : (
+							<Trans>
+								This creates a new vault on this device and syncs it from your other device. Use the
+								same master password as that device.
+							</Trans>
+						)}
 					</div>
 				</div>
 				<div
@@ -183,7 +192,13 @@ export function JoinCard({ onJoin, busy, error, mobile }: JoinCardProps) {
 						fullWidth={mobile}
 						disabled={disabled}
 					>
-						{disabled ? <Trans>Connecting…</Trans> : <Trans>Join vault</Trans>}
+						{disabled ? (
+							<Trans>Connecting…</Trans>
+						) : again ? (
+							<Trans>Pair again</Trans>
+						) : (
+							<Trans>Join vault</Trans>
+						)}
 					</Button>
 				</div>
 			</div>

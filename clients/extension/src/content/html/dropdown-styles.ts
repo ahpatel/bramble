@@ -6,7 +6,7 @@ import { html } from "../template";
 // theme.css. The iframe renderer (autofill-ui.ts) carries a byte-identical copy for its flat bundle.
 //
 // The picker also takes a skin from the anchor field (content/skin.ts): --tp-radius, --tp-surface,
-// --tp-foreground, --tp-border and --tp-font are overwritten per render so a square bank login and
+// --tp-foreground and --tp-border are overwritten per render so a square bank login and
 // a pill-shaped SaaS sign-in each get a menu that belongs to them. The surface is the field's
 // surface lifted toward the popover, not the field's fill: a menu painted in the field's own grey
 // reads as another form control rather than something floating above it.
@@ -20,7 +20,6 @@ export const dropdownStyles = html`
 				--tp-muted: oklch(55.6% 0 0); /* --muted-foreground */
 				--tp-border: oklch(87% 0 0); /* --border */
 				--tp-radius: 16px;
-				--tp-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 			}
 			@media (prefers-color-scheme: dark) {
 				:host {
@@ -38,7 +37,7 @@ export const dropdownStyles = html`
 				box-shadow:
 					0 20px 48px -22px rgba(0, 0, 0, 0.38),
 					0 3px 10px rgba(0, 0, 0, 0.06);
-				font-family: var(--tp-font);
+				font-family: system-ui, sans-serif;
 				font-size: calc(13px * var(--tp-text-scale, 1));
 				color: var(--tp-foreground);
 				text-align: left;
@@ -69,6 +68,10 @@ export const dropdownStyles = html`
 			}
 			:host(.tp-above) .tp-dropdown.tp-animate {
 				animation-name: tp-unfold-up;
+			}
+			/* Generic families only, buttons included: a page's own @font-face can claim any font name. */
+			button {
+				font-family: inherit;
 			}
 			.tp-item {
 				box-sizing: border-box;
@@ -109,6 +112,10 @@ export const dropdownStyles = html`
 			.tp-avatar-locked svg {
 				width: 20px;
 				height: 20px;
+			}
+			/* Vault text is generated content, which the page's find and selection don't reach. */
+			[data-tp-text]::before {
+				content: attr(data-tp-text);
 			}
 			.tp-text {
 				display: flex;
@@ -289,7 +296,7 @@ export const dropdownStyles = html`
 				height: 20px;
 			}
 			.tp-suggest-pw {
-				font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+				font-family: monospace;
 				font-size: calc(14px * var(--tp-text-scale, 1));
 				letter-spacing: 0.5px;
 			}

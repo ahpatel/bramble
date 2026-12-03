@@ -7,6 +7,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { aliasConfiguredHintKeyFor } from "../../aliases/config";
 import { backupTargetsKeyFor } from "../../backup/config";
 import { type Platform, PlatformProvider } from "../../context/PlatformContext";
+import { groupFingerprint } from "../../sync/former-groups";
 import { withSyncGroupLock } from "../../sync/group-lock";
 import { syncKeyFor } from "../../sync/sync-keys";
 import { sha256Hex } from "../../util/hash";
@@ -24,6 +25,8 @@ const h = vi.hoisted(() => ({
 	confirmHold: Promise.resolve() as Promise<void>,
 	/** What claiming the desktop's invite returns; null when it hands over none. */
 	invite: "invite" as string | null,
+	/** The groups the invite's vault left by rotating its key. */
+	inviteWas: undefined as string[] | undefined,
 	start: { id: "L1", sas: { emoji: [0, 1, 2, 3, 4, 5, 6], digits: "1" } } as unknown,
 	steps: [] as string[],
 	entries: [] as unknown[],
@@ -159,7 +162,7 @@ vi.mock("../../hooks/useVaultRegistry", () => ({
 
 vi.mock("../../sync/enrollment", async (importOriginal) => ({
 	...(await importOriginal<typeof import("../../sync/enrollment")>()),
-	decodePairingCode: () => ({ groupKey: "GROUP" }),
+	decodePairingCode: () => ({ groupKey: "GROUP", was: h.inviteWas }),
 }));
 
 const platform = {
@@ -1389,6 +1392,32 @@ describe("a pairing, start to end", () => {
 			expect(h.calls).toContain("attach:v1");
 		} finally {
 			h.meta.delete(syncKeyFor("sync.group", "v1"));
+		}
+	});
+
+	// The app rotated the vault's key and left the group: its invite names the group this browser's
+	// vault is still in. The same vault, so no combine-or-separate question: it pairs again in place.
+	it("pairs the open vault again when the app rotated its key, with no question", async () => {
+		reset();
+		h.vaults = [{ id: "v1", label: "", createdAt: 1 }];
+		h.meta.set(syncKeyFor("sync.group", "v1"), { groupKey: "OLD" });
+		h.inviteWas = [await groupFingerprint("OLD")];
+		h.joinOpens = "v1";
+		try {
+			const result = await linkedFrom("settings");
+			expect(result.current.outcome).toBe("again");
+			let done: boolean | undefined;
+			await act(async () => {
+				done = await result.current.accept("pw");
+			});
+			expect(done).toBe(true);
+			// Into the vault that was open, with the password typed, and nothing copied over.
+			expect(h.joins.at(-1)?.[1]).toEqual({ kind: "password", password: "pw" });
+			expect(h.calls).toContain("attach:v1");
+			expect(h.steps.filter((s) => s.startsWith("import"))).toEqual([]);
+		} finally {
+			h.meta.delete(syncKeyFor("sync.group", "v1"));
+			h.inviteWas = undefined;
 		}
 	});
 

@@ -43,6 +43,8 @@ export const PairingCodeSchema = z.object({
 	 * unknown keys, so a build that predates it parses a code carrying it and ignores it (which
 	 * is safe — the inviter enforces expiry with its own timer either way). */
 	exp: z.number().int().positive().optional(),
+	/** Groups this vault left by rotating its key (sync/former-groups.ts). Additive like `exp`. */
+	was: z.array(z.string()).optional(),
 });
 export type PairingCode = z.infer<typeof PairingCodeSchema>;
 

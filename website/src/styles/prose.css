@@ -157,3 +157,17 @@ html.dark .prose .astro-code span[style*="--shiki-dark:#6A737D"] {
 		color: var(--foreground);
 	}
 }
+
+/* The link after each section heading (src/heading-links.ts), shown on hover or focus. */
+.prose .heading-anchor {
+	margin-left: 0.5rem;
+	color: var(--muted-foreground);
+	font-weight: 400;
+	text-decoration: none;
+	opacity: 0;
+	transition: opacity 0.15s;
+}
+.prose :is(h2, h3):hover > .heading-anchor,
+.prose .heading-anchor:focus-visible {
+	opacity: 1;
+}

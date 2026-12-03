@@ -1,23 +1,37 @@
 ---
+import Check from "@tabler/icons/outline/check.svg";
 import ChevronDown from "@tabler/icons/outline/chevron-down.svg";
+import LinkIcon from "@tabler/icons/outline/link.svg";
 import type { HTMLAttributes } from "astro/types";
 
-import { accordionTrigger } from "./variants";
+import { accordionCopy, accordionTrigger } from "./variants";
 
 type Props = HTMLAttributes<"button">;
 
 const { class: className, ...rest } = Astro.props;
 ---
 
-<button
-  type="button"
-  class={accordionTrigger({ class: className })}
-  aria-expanded="false"
-  {...rest}
-  data-slot="accordion-trigger"
->
-  <slot />
-  <slot name="icon">
-    <ChevronDown class="size-5 shrink-0 transition-transform duration-200" />
-  </slot>
-</button>
+<div class="relative flex items-center gap-2" data-slot="accordion-header">
+  <button
+    type="button"
+    class={accordionTrigger({ class: className })}
+    aria-expanded="false"
+    {...rest}
+    data-slot="accordion-trigger"
+  >
+    <slot />
+  </button>
+  {/* Shown by the accordion's script on items that have an id. */}
+  <button type="button" class={accordionCopy()} aria-label="Copy link" hidden data-slot="accordion-copy">
+    <LinkIcon class="size-4 group-data-copied:hidden" aria-hidden="true" />
+    <Check class="hidden size-4 group-data-copied:block" aria-hidden="true" />
+  </button>
+  <span
+    class="pointer-events-none shrink-0 transition-transform duration-200 peer-hover:text-muted-foreground peer-data-[state=open]:rotate-180"
+    aria-hidden="true"
+  >
+    <slot name="icon">
+      <ChevronDown class="size-5" />
+    </slot>
+  </span>
+</div>

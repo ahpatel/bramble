@@ -209,6 +209,11 @@ export interface EntryMutations {
 		current: VaultEntries,
 		conflictPlaintexts: readonly (string | null)[],
 	): Promise<{ entriesIv: Uint8Array; entriesCiphertext: Uint8Array; conflicts: EncryptedEntry[] }>;
+	/** `sealAll` without the outer seal, for pairing again, which merges first. */
+	rekeyPayload(
+		current: VaultEntries,
+		conflictPlaintexts: readonly (string | null)[],
+	): Promise<EntriesPayload>;
 	/**
 	 * The plaintext of each conflict, in order, or null for one that won't open. Rotation calls
 	 * this while the old key still exists and hands the result to `sealAll`.
@@ -391,9 +396,10 @@ export function createEntryMutations(deps: EntryMutationsDeps): EntryMutations {
 			})),
 		);
 
-	const sealAll = async (current: VaultEntries, conflictPlaintexts: readonly (string | null)[]) => {
-		// Both layers are re-keyed: each entry gets a fresh DEK wrapped by the loaded key, and the
-		// payload holding them is sealed under it too.
+	const rekeyPayload = async (
+		current: VaultEntries,
+		conflictPlaintexts: readonly (string | null)[],
+	): Promise<EntriesPayload> => {
 		const payload = await buildPayload(current);
 		if (payload.conflicts) {
 			payload.conflicts = await Promise.all(
@@ -406,6 +412,11 @@ export function createEntryMutations(deps: EntryMutationsDeps): EntryMutations {
 				}),
 			);
 		}
+		return payload;
+	};
+
+	const sealAll = async (current: VaultEntries, conflictPlaintexts: readonly (string | null)[]) => {
+		const payload = await rekeyPayload(current, conflictPlaintexts);
 		const { iv, ciphertext } = await crypto.encryptWithVek(encodeEntriesPayload(payload));
 		// The re-sealed siblings too: the caller's in-memory copies are still under the old key.
 		return {
@@ -897,6 +908,7 @@ export function createEntryMutations(deps: EntryMutationsDeps): EntryMutations {
 		setTags,
 
 		sealAll,
+		rekeyPayload,
 
 		openConflicts,
 	};

@@ -1204,6 +1204,43 @@ describe("joiner — inviter pin", () => {
 		expect(onJoined).not.toHaveBeenCalled();
 	});
 
+	// Advisory item 5: message 3 carries this device's static key, readable by whoever answered.
+	it("sends no third message to a peer that isn't the inviter, and still joins the real one", async () => {
+		const stop = vi.fn();
+		const onJoined = vi.fn();
+		const keyOf = ["", "impostorpub", "inviterpub"];
+		let sessions = 0;
+		const wasm = mockWasm({
+			handshake_enroll_initiator: () => ({ sessionId: ++sessions, message: "m1" }),
+			handshake_read: () => ({ message: "m3", done: true }),
+			handshake_remote_static: (sid: number) => keyOf[sid] ?? "",
+		});
+		const handle = makeEnrollHandler(
+			"joiner",
+			joinerOpts(wasm, { inviterPub: "inviterpub", onJoined }),
+			stop,
+		);
+		const answering = () => {
+			const sent: string[] = [];
+			const { channel, push } = makeChannel((d) => void sent.push(d));
+			push("m2");
+			return { sent, push, peer: { remotePubkey: "x", initiator: true, channel, close: vi.fn() } };
+		};
+
+		const impostor = answering();
+		await handle(impostor.peer);
+		expect(impostor.sent).toEqual(["m1"]);
+		expect(impostor.peer.close).toHaveBeenCalled();
+		expect(wasm.handshake_close).toHaveBeenCalledWith(1);
+		expect(stop).not.toHaveBeenCalled();
+
+		const inviter = answering();
+		inviter.push(bundleJson({ primaryPasswordCheck: CHECK }));
+		await handle(inviter.peer);
+		expect(inviter.sent.slice(0, 2)).toEqual(["m1", "m3"]);
+		expect(onJoined).toHaveBeenCalledOnce();
+	});
+
 	it("refuses to join at all when no inviter key was passed to pin against", async () => {
 		const wasm = mockWasm({ handshake_remote_static: () => "whatever" });
 		const handle = makeEnrollHandler(
@@ -1428,6 +1465,29 @@ describe("joiner — pairing proves the password", () => {
 		expect(j.onJoined).toHaveBeenCalledOnce();
 		expect(j.frames().some((f) => f.includes('"record"'))).toBe(false);
 		expect(j.wasm.handshake_close).toHaveBeenCalledWith(1);
+	});
+
+	// Pairing again merges this vault into the inviter's. Anyone holding an old copy of the vault can
+	// replay its slot verifier, so only the exchange proves the other side knows the password.
+	it("refuses an inviter that skips the exchange when pairing again", async () => {
+		const j = joining({ requirePasswordExchange: true });
+		const done = j.run();
+		j.push(bundleJson({ primaryPasswordCheck: CHECK }));
+		await done;
+		expect(j.onJoined).not.toHaveBeenCalled();
+		expect(j.onJoinError).toHaveBeenCalledWith(
+			"That device didn't prove it has your master password. Update Bramble there, then try again.",
+		);
+		expect(j.close).toHaveBeenCalled();
+	});
+
+	it("still pairs again with an inviter that runs the exchange", async () => {
+		const j = joining({ requirePasswordExchange: true });
+		const done = j.run();
+		j.push(answer("I:typed-password"));
+		j.push(bundleJson({ primaryPasswordCheck: CHECK }));
+		await done;
+		expect(j.onJoined).toHaveBeenCalledOnce();
 	});
 
 	it("keeps nothing from an older inviter's vault with no password check", async () => {

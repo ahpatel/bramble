@@ -1,0 +1,11 @@
+{
+	"$schema": "../nostr-relay/cf-worker/node_modules/wrangler/config-schema.json",
+	"name": "bramble-check-clock",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-06-18",
+	// No address: it only runs on its schedule.
+	"workers_dev": false,
+	"preview_urls": false,
+	// Keep in step with SCHEDULE in src/index.ts.
+	"triggers": { "crons": ["41 * * * *", "17 6 * * *"] }
+}

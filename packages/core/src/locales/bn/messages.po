@@ -414,6 +414,10 @@ msgstr "৩০ সেকেন্ড"
 msgid "5 minutes"
 msgstr "৫ মিনিট"
 
+#: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
+msgid "A browser linked to this app: in its Desktop app settings, choose Disconnect, then Link."
+msgstr "এই অ্যাপের সাথে সংযুক্ত একটি ব্রাউজার: এর ডেস্কটপ অ্যাপ সেটিংসে Disconnect, তারপর Link নির্বাচন করুন।"
+
 #: packages/core/src/app/entry-modes/card.tsx
 msgid "A card number is 12 to 19 digits."
 msgstr "কার্ড নম্বর ১২ থেকে ১৯ ডিজিটের হয়।"
@@ -1258,6 +1262,10 @@ msgstr "আপনার মাস্টার পাসওয়ার্ড প
 msgid "Changed on two devices before they synced"
 msgstr "সিঙ্ক হওয়ার আগেই দুটি ডিভাইসে বদলানো হয়েছে"
 
+#: packages/core/src/hooks/useVault.tsx
+msgid "Changing the key isn't available here for a vault with attachments."
+msgstr "সংযুক্তিসহ ভল্টের জন্য এখানে কী পরিবর্তন করা যায় না।"
+
 #: packages/core/src/app/screens/Settings/components/UpdatesSection.tsx
 msgid "Check"
 msgstr "চেক করুন"
@@ -1296,6 +1304,7 @@ msgstr "মিলিয়ে দেখুন এগুলো {0}-এর সা�
 msgid "Check these match your desktop app"
 msgstr "মিলিয়ে দেখুন এগুলো আপনার ডেস্কটপ অ্যাপের সাথে মেলে কিনা"
 
+#: packages/core/src/app/screens/Settings/components/PairAgain.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
 #: packages/core/src/app/screens/VaultSetup/VaultSetup.tsx
 msgid "Check this matches"
@@ -1898,7 +1907,6 @@ msgstr "প্রতিদিন"
 msgid "Dark"
 msgstr "ডার্ক"
 
-
 #: packages/core/src/app/screens/Settings/components/GeneralSection.tsx
 msgid "Default password manager"
 msgstr "ডিফল্ট পাসওয়ার্ড ম্যানেজার"
@@ -2475,8 +2483,12 @@ msgid "Generate a new code"
 msgstr "নতুন কোড তৈরি করুন"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Generate a one-time pairing code and listen for a device to join. No vault secrets in the code."
-msgstr "ডিভাইস যুক্ত করার জন্য একবার ব্যবহারযোগ্য একটি কোড তৈরি করুন এবং অন্য ডিভাইস যুক্ত হওয়ার অপেক্ষা করুন। কোডে ভল্টের কোনো গোপন তথ্য থাকে না।"
+#~ msgid "Generate a one-time pairing code and listen for a device to join. No vault secrets in the code."
+#~ msgstr "ডিভাইস যুক্ত করার জন্য একবার ব্যবহারযোগ্য একটি কোড তৈরি করুন এবং অন্য ডিভাইস যুক্ত হওয়ার অপেক্ষা করুন। কোডে ভল্টের কোনো গোপন তথ্য থাকে না।"
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Generate a one-time pairing code for a new device. Keep it private while it's on screen."
+msgstr "নতুন ডিভাইসের জন্য একটি এককালীন পেয়ারিং কোড তৈরি করুন। স্ক্রিনে থাকাকালীন এটি গোপন রাখুন।"
 
 #: packages/core/src/app/components/PasswordGenerator.tsx
 msgid "Generate another"
@@ -3121,6 +3133,10 @@ msgstr "{0}-এর লগইন সেভ হয়েছে"
 #~ msgid "Look up a site"
 #~ msgstr "Look up a site"
 
+#: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
+msgid "Lost a device? A new key keeps it, and any copy of this vault taken so far, from opening what you save from now on."
+msgstr "ডিভাইস হারিয়ে গেছে? একটি নতুন কী হারানো ডিভাইসটিকে এবং এখন পর্যন্ত তৈরি এই ভল্টের যেকোনো অনুলিপিকে এখন থেকে আপনি যা সংরক্ষণ করবেন তা খুলতে দেবে না।"
+
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 msgid "Mailbox"
 msgstr "মেইলবক্স"
@@ -3702,9 +3718,19 @@ msgstr "কেনা সময় শেষ হয়েছে {date}"
 msgid "Paid time ends {date}"
 msgstr "কেনা সময় শেষ হবে {date}"
 
+#: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
+#: packages/core/src/app/screens/Settings/components/PairAgain.tsx
+#: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
+msgid "Pair again"
+msgstr "আবার পেয়ার করুন"
+
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Pair with another device"
 msgstr "অন্য ডিভাইসের সাথে যুক্ত করুন"
+
+#: packages/core/src/hooks/useVault.tsx
+msgid "Pairing again failed and nothing was changed. Unlock and try again."
+msgstr "আবার পেয়ার করা ব্যর্থ হয়েছে এবং কোনো পরিবর্তন করা হয়নি। আনলক করুন এবং আবার চেষ্টা করুন।"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
@@ -4157,8 +4183,8 @@ msgstr "বদলানো হয়েছে {0}"
 #~ msgstr "আগের কোড বদলে যাবে"
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
-msgid "Replaces the key everything in this vault is encrypted with. Worth doing if you believe a copy of the vault file has been exposed, since anything taken before cannot be opened with the new key."
-msgstr "এই ভল্টের সবকিছু যে কি দিয়ে এনক্রিপ্ট করা, সেটি বদলে দেয়। ভল্ট ফাইলের কোনো কপি ফাঁস হয়েছে মনে হলে এটি করা ভালো, কারণ আগে হাতিয়ে নেওয়া কোনো কিছুই নতুন কি দিয়ে খোলা যাবে না।"
+#~ msgid "Replaces the key everything in this vault is encrypted with. Worth doing if you believe a copy of the vault file has been exposed, since anything taken before cannot be opened with the new key."
+#~ msgstr "এই ভল্টের সবকিছু যে কি দিয়ে এনক্রিপ্ট করা, সেটি বদলে দেয়। ভল্ট ফাইলের কোনো কপি ফাঁস হয়েছে মনে হলে এটি করা ভালো, কারণ আগে হাতিয়ে নেওয়া কোনো কিছুই নতুন কি দিয়ে খোলা যাবে না।"
 
 #: packages/core/src/app/screens/TotpSetup/TotpSetup.tsx
 msgid "Replacing…"
@@ -4266,8 +4292,8 @@ msgid "Rotate this vault's secret"
 msgstr "এই ভল্টের সিক্রেট বদলান"
 
 #: packages/core/src/hooks/useVault.tsx
-msgid "Rotating the key isn't available yet for a vault with attachments."
-msgstr "সংযুক্তি আছে এমন ভল্টের এনক্রিপশন কি এখনো বদলানো যায় না।"
+#~ msgid "Rotating the key isn't available yet for a vault with attachments."
+#~ msgstr "সংযুক্তি আছে এমন ভল্টের এনক্রিপশন কি এখনো বদলানো যায় না।"
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 msgid "Rotating…"
@@ -4399,8 +4425,12 @@ msgid "Scan the QR on a site's 2FA page, or paste an otpauth:// URI or setup key
 msgstr "সাইটের 2FA পেজের QR কোড স্ক্যান করুন, অথবা otpauth:// URI বা সেটআপ কি পেস্ট করুন।"
 
 #: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
-msgid "Scan this on your other device, or copy the code below. Keep it private: anyone who sees it while this window is open could try to join. You'll confirm a matching number on both devices before anything is sent."
-msgstr "আপনার অন্য ডিভাইসে এটি স্ক্যান করুন, অথবা নিচের কোডটি কপি করুন। এটি গোপন রাখুন: এই উইন্ডো খোলা থাকা অবস্থায় যে কেউ এটি দেখলে যুক্ত হওয়ার চেষ্টা করতে পারে। কিছু পাঠানোর আগে দুই ডিভাইসেই একই নম্বর মিলিয়ে নিশ্চিত করবেন।"
+#~ msgid "Scan this on your other device, or copy the code below. Keep it private: anyone who sees it while this window is open could try to join. You'll confirm a matching number on both devices before anything is sent."
+#~ msgstr "আপনার অন্য ডিভাইসে এটি স্ক্যান করুন, অথবা নিচের কোডটি কপি করুন। এটি গোপন রাখুন: এই উইন্ডো খোলা থাকা অবস্থায় যে কেউ এটি দেখলে যুক্ত হওয়ার চেষ্টা করতে পারে। কিছু পাঠানোর আগে দুই ডিভাইসেই একই নম্বর মিলিয়ে নিশ্চিত করবেন।"
+
+#: packages/core/src/app/screens/Settings/components/SyncConnectSection.tsx
+msgid "Scan this on your other device, or copy the code below. Keep it private: anyone who sees it while this window is open could try to join. You'll confirm matching symbols on both devices before your vault is sent."
+msgstr "আপনার অন্য ডিভাইসে এটি স্ক্যান করুন, অথবা নিচের কোডটি কপি করুন। এটি গোপন রাখুন: এই উইন্ডোটি খোলা থাকাকালীন যে কেউ এটি দেখলে যোগ দেওয়ার চেষ্টা করতে পারে। আপনার ভল্ট পাঠানোর আগে আপনি উভয় ডিভাইসে মিলে যাওয়া চিহ্ন নিশ্চিত করবেন।"
 
 #: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
 msgid "Scanning…"
@@ -4474,6 +4504,10 @@ msgstr "সিকিউরিটি কি"
 #: packages/core/src/app/screens/Settings/components/TapToUnlockSection.tsx
 #~ msgid "Security keys"
 #~ msgstr "Security keys"
+
+#: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
+msgid "Security keys and biometric unlock are turned off. Your master password keeps working."
+msgstr "নিরাপত্তা কী এবং বায়োমেট্রিক আনলক বন্ধ করা হয়েছে। আপনার মাস্টার পাসওয়ার্ড আগের মতোই কাজ করবে।"
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
 #~ msgid "Security keys are removed from this vault and have to be added again. Your master password keeps working."
@@ -4945,8 +4979,8 @@ msgid "Tap your key…"
 msgstr "আপনার কি-তে ট্যাপ করুন…"
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
-msgid "Tap-to-unlock keys are removed from this vault and have to be added again. Your master password keeps working."
-msgstr "ট্যাপ করে আনলক করার কি-গুলো এই ভল্ট থেকে সরিয়ে দেওয়া হবে, সেগুলো আবার যোগ করতে হবে। আপনার মাস্টার পাসওয়ার্ড আগের মতোই কাজ করবে।"
+#~ msgid "Tap-to-unlock keys are removed from this vault and have to be added again. Your master password keeps working."
+#~ msgstr "ট্যাপ করে আনলক করার কি-গুলো এই ভল্ট থেকে সরিয়ে দেওয়া হবে, সেগুলো আবার যোগ করতে হবে। আপনার মাস্টার পাসওয়ার্ড আগের মতোই কাজ করবে।"
 
 #: packages/core/src/app/components/VaultColorPicker.tsx
 msgid "Teal"
@@ -4967,6 +5001,14 @@ msgstr "টেক্সট আকার"
 #: packages/core/src/app/screens/Settings/components/BrowserUnlockKeysSection.tsx
 msgid "That browser asks for its master password next time. Remove the key in that browser too."
 msgstr "সেই ব্রাউজারটি পরের বার তার মাস্টার পাসওয়ার্ড চাইবে। সেই ব্রাউজারেও কীটি সরান।"
+
+#: packages/core/src/hooks/useVault.tsx
+msgid "That code is for {name}, whose key was changed on another device. Open {name}, then choose Pair again in Settings > Sync."
+msgstr "এই কোডটি {name}-এর জন্য, যার কী অন্য একটি ডিভাইসে পরিবর্তন করা হয়েছে। {name} খুলুন, তারপর সেটিংস > সিঙ্কে আবার পেয়ার করুন নির্বাচন করুন।"
+
+#: packages/core/src/hooks/useVault.tsx
+msgid "That code is for a different vault. To add that vault here, add a vault and choose Join a device."
+msgstr "এই কোডটি একটি ভিন্ন ভল্টের জন্য। সেই ভল্টটি এখানে যোগ করতে, একটি ভল্ট যোগ করুন এবং একটি ডিভাইসে যোগ দিন নির্বাচন করুন।"
 
 #: packages/core/src/app/screens/Settings/components/AliasSection.tsx
 msgid "That does not look like a domain. Enter it on its own, like example.com, with no @ and no https://"
@@ -5367,6 +5409,18 @@ msgstr "এই ডিভাইসটি নতুন ডিভাইস যা�
 msgid "This device doesn't trust the mailbox's certificate"
 msgstr "এই ডিভাইসটি মেইলবক্সের সার্টিফিকেট বিশ্বাস করে না"
 
+#: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
+msgid "This device has left sync. To bring another device back, add it here from Device sync, then choose Pair again on it."
+msgstr "এই ডিভাইসটি সিঙ্ক ছেড়ে গেছে। অন্য একটি ডিভাইস ফিরিয়ে আনতে, সেটিকে ডিভাইস সিঙ্ক থেকে এখানে যোগ করুন, তারপর সেটিতে আবার পেয়ার করুন নির্বাচন করুন।"
+
+#: packages/core/src/hooks/useVault.tsx
+msgid "This device is already in that sync group."
+msgstr "এই ডিভাইসটি ইতিমধ্যে সেই সিঙ্ক গ্রুপে রয়েছে।"
+
+#: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
+msgid "This device leaves sync. Pair your other devices again from Device sync: what they changed meanwhile comes along. A lost device stays out."
+msgstr "এই ডিভাইসটি সিঙ্ক ছেড়ে যায়। ডিভাইস সিঙ্ক থেকে আপনার অন্যান্য ডিভাইসগুলো আবার পেয়ার করুন: এদিকে তারা যা পরিবর্তন করেছে তা সাথে আসবে। হারানো ডিভাইস বাইরে থাকবে।"
+
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 msgid "This device needs an https:// address for the mailbox"
 msgstr "এই ডিভাইসটির মেইলবক্সের জন্য একটি https:// ঠিকানা প্রয়োজন"
@@ -5468,6 +5522,10 @@ msgstr "এই ভল্টের এন্ট্রিগুলো ডেস্
 #: packages/core/src/app/screens/Settings/components/BackupSection.tsx
 msgid "This vault's folder: {folder}"
 msgstr "এই ভল্টের ফোল্ডার: {folder}"
+
+#: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
+msgid "This vault's key was changed in the desktop app. What changed here comes along."
+msgstr "এই ভল্টের কী ডেস্কটপ অ্যাপে পরিবর্তন করা হয়েছে। এখানে যা পরিবর্তন হয়েছে তা সাথে আসবে।"
 
 #: packages/core/src/app/screens/Settings/components/DesktopLinkSection.tsx
 #: packages/core/src/app/screens/VaultSetup/components/DesktopLinkCard.tsx
@@ -5711,6 +5769,10 @@ msgid "Unlock the vault before generating an emergency code."
 msgstr "জরুরি কোড তৈরি করার আগে ভল্ট আনলক করুন।"
 
 #: packages/core/src/hooks/useVault.tsx
+msgid "Unlock the vault before pairing it again."
+msgstr "আবার পেয়ার করার আগে ভল্টটি আনলক করুন।"
+
+#: packages/core/src/hooks/useVault.tsx
 msgid "Unlock the vault before rotating."
 msgstr "রোটেট করার আগে ভল্ট আনলক করুন।"
 
@@ -5884,6 +5946,14 @@ msgstr "আপডেট"
 #: packages/core/src/app/entry-modes/login.tsx
 msgid "Use {currentSite}"
 msgstr "{currentSite} ব্যবহার করুন"
+
+#: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
+msgid "Use a code from a device that has this vault's new key. What changed here comes along."
+msgstr "এই ভল্টের নতুন কী আছে এমন একটি ডিভাইস থেকে একটি কোড ব্যবহার করুন। এখানে যা পরিবর্তন হয়েছে তা সাথে আসবে।"
+
+#: packages/core/src/app/screens/VaultSetup/components/JoinCard.tsx
+#~ msgid "Use a code from the device where this vault's key was changed. What changed here comes along."
+#~ msgstr "এই ভল্টের কীটি যে ডিভাইসে পরিবর্তন করা হয়েছে সেখান থেকে একটি কোড ব্যবহার করুন। এখানে যা পরিবর্তন হয়েছে তা সাথে আসবে।"
 
 #: packages/core/src/app/screens/Settings/components/AppearanceSection.tsx
 msgid "Use a different language from your system"
@@ -6300,13 +6370,14 @@ msgstr "আপনার নতুন জরুরি কোড"
 #~ msgid "Your other device is showing a number. Confirm it there only if it matches this one."
 #~ msgstr "Your other device is showing a number. Confirm it there only if it matches this one."
 
+#: packages/core/src/app/screens/Settings/components/PairAgain.tsx
 #: packages/core/src/app/screens/VaultSetup/VaultSetup.tsx
 msgid "Your other device is showing the same symbols. Confirm it there only if they match these."
 msgstr "আপনার অন্য ডিভাইসে একই চিহ্নগুলো দেখাচ্ছে। এগুলোর সাথে মিললে তবেই সেখানে নিশ্চিত করুন।"
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
-msgid "Your other devices can no longer read this vault. Pair each of them again from Device sync."
-msgstr "আপনার অন্য ডিভাইসগুলো আর এই ভল্ট পড়তে পারবে না। ডিভাইস সিঙ্ক থেকে প্রতিটিকে আবার যুক্ত করুন।"
+#~ msgid "Your other devices can no longer read this vault. Pair each of them again from Device sync."
+#~ msgstr "আপনার অন্য ডিভাইসগুলো আর এই ভল্ট পড়তে পারবে না। ডিভাইস সিঙ্ক থেকে প্রতিটিকে আবার যুক্ত করুন।"
 
 #: packages/core/src/app/screens/Settings/components/MailboxSection.tsx
 msgid "Your other devices keep using it. Off here, this device syncs only when it's online with them."
@@ -6317,8 +6388,8 @@ msgid "Your other devices still use the old master password. Change it there too
 msgstr "আপনার অন্যান্য ডিভাইসগুলো এখনও পুরোনো মাস্টার পাসওয়ার্ড ব্যবহার করছে। সেখানেও সেটি পরিবর্তন করুন।"
 
 #: packages/core/src/app/screens/Settings/components/RotateSecretSection.tsx
-msgid "Your other devices stop being able to read this vault. They all share the key being replaced, so each one has to be paired again from Device sync."
-msgstr "আপনার অন্য ডিভাইসগুলো আর এই ভল্ট পড়তে পারবে না। যে কি বদলানো হচ্ছে, সব ডিভাইস সেটিই ব্যবহার করে। তাই ডিভাইস সিঙ্ক থেকে প্রতিটি ডিভাইস আবার যুক্ত করতে হবে।"
+#~ msgid "Your other devices stop being able to read this vault. They all share the key being replaced, so each one has to be paired again from Device sync."
+#~ msgstr "আপনার অন্য ডিভাইসগুলো আর এই ভল্ট পড়তে পারবে না। যে কি বদলানো হচ্ছে, সব ডিভাইস সেটিই ব্যবহার করে। তাই ডিভাইস সিঙ্ক থেকে প্রতিটি ডিভাইস আবার যুক্ত করতে হবে।"
 
 #: packages/core/src/app/screens/Settings/components/BiometricSection.tsx
 #~ msgid "your passcode"

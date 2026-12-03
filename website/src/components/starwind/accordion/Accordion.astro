@@ -36,6 +36,7 @@ const { type = "single", defaultValue, class: className, ...rest } = Astro.props
     element: HTMLElement;
     trigger: HTMLElement;
     content: HTMLElement;
+    copy: HTMLElement | null;
     value: string;
   }
 
@@ -51,6 +52,7 @@ const { type = "single", defaultValue, class: className, ...rest } = Astro.props
     private itemsByValue: Map<string, AccordionItem>;
     private accordionId: string;
     private isInitialized: boolean = false;
+    private status: HTMLElement;
 
     /**
      * Creates a new AccordionHandler instance
@@ -66,9 +68,17 @@ const { type = "single", defaultValue, class: className, ...rest } = Astro.props
       this.items = this.initializeItems();
       this.itemsByValue = new Map(this.items.map((item) => [item.value, item]));
 
+      // Announces a copied link, which the button only shows as an icon. First, so the items'
+      // last:border-b-0 still finds the last item.
+      this.status = document.createElement("span");
+      this.status.className = "sr-only";
+      this.status.setAttribute("role", "status");
+      this.accordion.prepend(this.status);
+
       this.setupItems();
       this.setInitialState();
       this.isInitialized = true;
+      addEventListener("hashchange", () => this.openLinkedItem());
     }
 
     /**
@@ -80,11 +90,12 @@ const { type = "single", defaultValue, class: className, ...rest } = Astro.props
         .map((element, idx) => {
           const trigger = element.querySelector<HTMLElement>(".starwind-accordion-trigger");
           const content = element.querySelector<HTMLElement>(".starwind-accordion-content");
+          const copy = element.querySelector<HTMLElement>(".starwind-accordion-copy");
           const value = element.getAttribute("data-value") || String(idx);
 
           if (!trigger || !content) return null;
 
-          return { element, trigger, content, value };
+          return { element, trigger, content, copy, value };
         })
         .filter((item): item is AccordionItem => item !== null);
     }
@@ -97,7 +108,48 @@ const { type = "single", defaultValue, class: className, ...rest } = Astro.props
         this.setupAccessibility(item, idx);
         this.setContentHeight(item.content);
         this.setupEventListeners(item);
+        this.setupCopyLink(item);
       });
+    }
+
+    /**
+     * An item with an id can be linked to: its copy button copies the page's address ending in
+     * #id, and opening that address opens the item.
+     * @param item - The accordion item to setup
+     */
+    private setupCopyLink(item: AccordionItem): void {
+      const { copy } = item;
+      if (!copy || !item.element.id) return;
+      copy.hidden = false;
+      copy.setAttribute("aria-label", `Copy link to “${item.trigger.textContent?.trim()}”`);
+      copy.addEventListener("click", async () => {
+        this.toggleItem(item, true);
+        const url = new URL(location.href);
+        url.hash = item.element.id;
+        try {
+          await navigator.clipboard.writeText(url.href);
+          this.status.textContent = "Link copied";
+        } catch {
+          history.replaceState(null, "", url);
+          this.status.textContent = "Couldn't copy. The link is in the address bar.";
+        }
+        copy.toggleAttribute("data-copied", true);
+        setTimeout(() => {
+          copy.removeAttribute("data-copied");
+          this.status.textContent = "";
+        }, 2000);
+      });
+    }
+
+    /**
+     * Opens the item the address names (#id), if it is in this accordion.
+     */
+    private openLinkedItem(): void {
+      const id = decodeURIComponent(location.hash.slice(1));
+      const item = id ? this.items.find((i) => i.element.id === id) : undefined;
+      if (!item) return;
+      this.toggleItem(item, true);
+      item.element.scrollIntoView();
     }
 
     /**
@@ -141,6 +193,7 @@ const { type = "single", defaultValue, class: className, ...rest } = Astro.props
           this.setItemState(item, true);
         }
       }
+      this.openLinkedItem();
     }
 
     /**

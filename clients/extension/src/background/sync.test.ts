@@ -199,6 +199,31 @@ describe("restartSync", () => {
 	});
 });
 
+// A view tearing sync down (Disconnect, a key rotation, pairing again) must leave the background
+// free to start it again: a vault that then joins a new group in the same unlock has to sync in it.
+describe("a disconnect from a view", () => {
+	it("lets the vault's next group start syncing", async () => {
+		stubChrome(seedTwoVaults(), { [ACTIVE_VAULT_SESSION_KEY]: "a", "sync.openedVault": "a" });
+		const sync = await loadSync();
+		const { on } = await import("./router");
+		await sync.maybeStartSync();
+		const disconnect = (
+			on as unknown as { mock: { calls: [string, (m: unknown) => unknown][] } }
+		).mock.calls.find(([type]) => type === "SYNC_DISCONNECT")?.[1];
+		await disconnect?.({ type: "SYNC_DISCONNECT" });
+		expect(types()).toContain("SYNC_DISCONNECT");
+		sendToOffscreen.mockClear();
+
+		await chrome.storage.local.set({
+			"sync.group:a": { groupKey: "NEW_GROUP", roster: roster("a") },
+		});
+		await sync.maybeStartSync();
+
+		const start = sendToOffscreen.mock.calls.find((c) => c[0].type === "SYNC_ROSTER_SYNC");
+		expect(start?.[0].payload?.groupKeyB64).toBe("NEW_GROUP");
+	});
+});
+
 /** Two vaults, each in its own sync group with its own device keypair. */
 const seedTwoVaults = () => ({
 	[VAULT_REGISTRY_KEY]: two,

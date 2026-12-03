@@ -1,0 +1,73 @@
+---
+title: Change your vault's key after losing a device
+description: Rotate secret gives your vault a new key, so a lost device can't open anything you save from then on. Then bring your other devices back with Pair again.
+section: sync
+kind: guide
+order: 4
+keywords:
+  - rotate secret
+  - rotate this vault's secret
+  - rotate key
+  - change vault key
+  - new encryption key
+  - lost device
+  - lost phone
+  - stolen phone
+  - stolen laptop
+  - I lost my phone
+  - my laptop was stolen
+  - pair again
+  - device stopped syncing after changing the key
+  - That code is for a different vault
+  - whose key was changed on another device
+  - This vault's key was changed in the desktop app
+  - emergency code changed
+  - backup before rotating
+  - That device didn't prove it has your master password
+  - Your other device didn't answer
+updatedDate: 2026-12-02
+since: "a94f927c"
+---
+
+If a device with your vault is lost or stolen, first [remove it](/docs/manage-devices#remove-a-device) under **Settings → Sync** on a device you still have. That stops it syncing with the devices that hear about it, but it keeps its copy of the vault and the key to it. Changing the key keeps it from opening anything you save after that.
+
+## Change the key
+
+Take a backup first, under **Settings → Backups** with **Export a backup**. It still opens with your current master password and emergency code.
+
+1. On a device you still have, open **Settings → Security**.
+2. Under **Rotate secret**, choose **Rotate this vault's secret**.
+3. Read what changes, enter your **Master password**, and choose **Rotate secret**.
+4. Save the new emergency code, then choose **I've saved it**.
+
+## What changes
+
+- This device leaves sync. Your other devices stop syncing with it until you pair each one again. The lost device never can.
+- Your old emergency code stops working. The new one is shown once.
+- Security keys and biometric unlock are turned off on this device. Set them up again in **Settings → Security**. Your master password keeps working.
+- Attachments keep opening.
+
+## Bring your other devices back
+
+On the device where you changed the key, or one you've already paired again, open **Settings → Sync** and choose **Add a device**. Then on each of your other devices:
+
+1. Open **Settings → Sync** and choose **Pair again**.
+2. Scan or paste the code, enter your **Master password**, and choose **Pair again**.
+3. Check that both devices show the same symbols, then choose **They match, approve** on the first one.
+
+The device keeps its vault, and anything you changed on it that hadn't synced comes along. It takes the new key and the new emergency code, and its security keys and biometric unlock are turned off, as on the first device.
+
+Until you pair a device again, it only syncs with your other devices that haven't been paired again either, including the lost one if it's switched on and the removal hasn't reached them. Pair them all again soon.
+
+## A browser linked to the desktop app
+
+If you changed the key in the desktop app, link each browser again: in the browser, open **Settings → Sync**, and under **Desktop app** choose **Disconnect**, then **Stop using the app**, then **Link**. When both screens show the same symbols and you've approved in the desktop app, enter your **Master password** and choose **Pair again**.
+
+## What it can't do
+
+The lost device still has the vault as it was before you changed the key. Anyone who knows your master password, or gets past that device's own unlock, can read what was in it then. Change the passwords of the accounts that matter most.
+
+## "That code is for…"
+
+- **That code is for a different vault**: the code came from a device with another vault. Pair again only takes a code from a device that has this vault's new key.
+- **That code is for (a vault), whose key was changed on another device**: you used **Join a device** from the vault list. Open that vault instead and choose **Pair again** under **Settings → Sync**, so what you changed on this device comes along.

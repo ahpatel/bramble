@@ -213,6 +213,28 @@ export async function applyRemotePayload(
 }
 
 /**
+ * `merged` without the versions `current` lacks that don't open under the key loaded now. A merge
+ * read before the vault's key changed (Rotate secret, Pair again) can write after it, and what it
+ * brings under the old key would be unreadable here. Call it under the vault write lock.
+ */
+export async function keepOpenable(
+	merged: EntriesPayload,
+	current: EntriesPayload,
+	openable: VaultSyncPort["openable"],
+): Promise<EntriesPayload> {
+	const held = new Set([...current.entries, ...(current.conflicts ?? [])].map(entryVersionKey));
+	const fresh = [...merged.entries, ...(merged.conflicts ?? [])].filter(
+		(e) => !held.has(entryVersionKey(e)),
+	);
+	if (fresh.length === 0) return merged;
+	const verdicts = await openable(fresh);
+	const refused = new Set(fresh.filter((_, i) => !verdicts[i]).map(entryVersionKey));
+	if (refused.size === 0) return merged;
+	console.warn(`[sync] dropped ${refused.size} versions this vault's key doesn't open`);
+	return withoutRejected(merged, refused);
+}
+
+/**
  * Build a VaultSyncPort over the shared EntriesBlobStore, so the on-disk entries
  * format has one writer across local mutations and sync merges. The host supplies
  * clock witnessing and an optional post-write notification (e.g. refresh the UI).
@@ -223,6 +245,17 @@ export function createVaultSyncPort(deps: {
 	witnessRemote: (stamps: Hlc[]) => Promise<void>;
 	onChanged?: () => void | Promise<void>;
 }): VaultSyncPort {
+	const openable: VaultSyncPort["openable"] = async (entries) =>
+		(
+			await deps.crypto.decryptEntries(
+				entries.map(({ ciphertext, iv, wrappedDek, dekIv }) => ({
+					ciphertext,
+					iv,
+					wrappedDek,
+					dekIv,
+				})),
+			)
+		).map((p) => p != null);
 	return {
 		readLocal: () => deps.store.readEntriesPayload(),
 		witnessRemote: deps.witnessRemote,
@@ -231,21 +264,12 @@ export function createVaultSyncPort(deps: {
 			// and the write, and a merge loses nothing by being applied again.
 			await withVaultWriteLock(async () => {
 				const current = await deps.store.readEntriesPayload();
-				await deps.store.writeEntriesBlob(mergeEntriesPayload(current, merged));
+				const kept = await keepOpenable(merged, current, openable);
+				await deps.store.writeEntriesBlob(mergeEntriesPayload(current, kept));
 			});
 			await deps.onChanged?.();
 		},
 		combineSiblings: (payload, ids) => combinePayload(payload, deps.crypto, ids),
-		openable: async (entries) =>
-			(
-				await deps.crypto.decryptEntries(
-					entries.map(({ ciphertext, iv, wrappedDek, dekIv }) => ({
-						ciphertext,
-						iv,
-						wrappedDek,
-						dekIv,
-					})),
-				)
-			).map((p) => p != null),
+		openable,
 	};
 }
