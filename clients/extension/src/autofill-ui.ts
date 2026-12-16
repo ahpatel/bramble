@@ -3,6 +3,7 @@
 
 import type { SharedColors } from "@core/app/palettes";
 import { html, nest } from "./autofill-ui-template";
+import type { MenuScheme } from "./content/menu-scheme";
 
 // A click this soon after the rows appear or move may have been aimed at whatever was there
 // before. The content script enforces the same window for the local renderer; a relayed pick
@@ -33,6 +34,8 @@ type Inbound =
 			carriedId?: string;
 			// The user's compact density: one-line rows.
 			compact?: boolean;
+			// The field's light/dark choice; absent means follow the app's Theme.
+			scheme?: MenuScheme;
 			// True only for a fresh open; a filtered re-render stays still.
 			animate?: boolean;
 			// The menu was placed above the field, so it unfolds from the field's top edge.
@@ -49,6 +52,8 @@ type Inbound =
 	  }
 	| {
 			type: "RENDER_LOCKED";
+			// The field's light/dark choice; absent means follow the app's Theme.
+			scheme?: MenuScheme;
 			animate?: boolean;
 			above?: boolean;
 			maxHeight?: number;
@@ -211,8 +216,9 @@ function initials(name: string): string {
 }
 
 // Colours reference the --tp-* tokens below, never literals: content/html/theme-tokens.ts's block,
-// copied verbatim. Light or dark and the vault's palette follow the popup's Settings > Appearance
-// (followColors). Byte-identical to the shadow renderer's copy (content/html/dropdown-styles.ts).
+// copied verbatim. The palette and tint follow the popup's Settings > Appearance; the menu's
+// light/dark set comes from its field, while the save card follows the app's Theme (followColors).
+// Byte-identical to the shadow renderer's copy (content/html/dropdown-styles.ts).
 const STYLE = `
 		html, body { margin: 0; padding: 0; background: transparent; }
 			:root {
@@ -847,7 +853,13 @@ function lockedRow(): string {
  * the render cache exists to avoid. `animate` is true only for a fresh open, so a filtered re-render
  * is instant. */
 let sizeObserver: ResizeObserver | null = null;
-function render(bodyHtml: string, animate = false, above = false, maxHeight?: number): void {
+function render(
+	bodyHtml: string,
+	animate = false,
+	above = false,
+	maxHeight?: number,
+	scheme?: MenuScheme,
+): void {
 	let list = document.body.querySelector<HTMLElement>(".tp-list");
 	if (!list) {
 		document.body.innerHTML = `<style>${STYLE}</style><div class="tp-list" role="listbox" aria-label="${t("autofillOpenMenu")}"></div>`;
@@ -869,7 +881,8 @@ function render(bodyHtml: string, animate = false, above = false, maxHeight?: nu
 	if (notes.length > 0) list.setAttribute("aria-describedby", notes.join(" "));
 	else list.removeAttribute("aria-describedby");
 	list.style.transformOrigin = above ? "bottom center" : "top center";
-	paintColors(list, colors);
+	menuScheme = scheme;
+	paintColors(list, withScheme(colors, scheme));
 	// A webfont, a browser zoom or a scrollbar can change the list's height after the first paint.
 	// Without this the parent keeps the pre-font height and the last row (or the bottom border) is
 	// cut off on exactly the sites whose form fonts arrive late.
@@ -989,11 +1002,19 @@ function sharedColors(raw: unknown): SharedColors | null {
 	return mode === "light" || mode === "dark" || mode === "system" ? (raw as SharedColors) : null;
 }
 
+/** The shared colours in the field's scheme, in place of the app's Theme. */
+function withScheme(colors: SharedColors | null, scheme?: MenuScheme): SharedColors | null {
+	return scheme ? { ...(colors ?? {}), mode: scheme } : colors;
+}
+
 let colors: SharedColors | null = null;
+/** The last render's field-derived scheme. The app's Theme can change while the menu is open; the
+ *  menu keeps the field's choice, and only a new render replaces it. */
+let menuScheme: MenuScheme | undefined;
 
 function repaintList(): void {
 	const list = document.body.querySelector<HTMLElement>(".tp-list");
-	if (list) paintColors(list, colors);
+	if (list) paintColors(list, withScheme(colors, menuScheme));
 }
 
 function followColors(): void {
@@ -1219,13 +1240,17 @@ const absentOr = (v: unknown, ok: (v: unknown) => boolean): boolean =>
 	v === undefined || v === null || ok(v);
 const isFlag = (v: unknown): boolean => typeof v === "boolean";
 const isSize = (v: unknown): boolean => typeof v === "number" && Number.isFinite(v);
+const isScheme = (v: unknown): v is MenuScheme => v === "light" || v === "dark";
 
 /** A render has exactly the shape the content script sends, field by field. Whoever holds the port
  *  is treated as untrusted plumbing (a page can win it), so anything else is not drawn at all. */
 function wellFormed(msg: Inbound): boolean {
 	const m = msg as Record<string, unknown>;
 	const common =
-		absentOr(m.animate, isFlag) && absentOr(m.above, isFlag) && absentOr(m.maxHeight, isSize);
+		absentOr(m.animate, isFlag) &&
+		absentOr(m.above, isFlag) &&
+		absentOr(m.maxHeight, isSize) &&
+		absentOr(m.scheme, isScheme);
 	if (msg.type === "RENDER_LOCKED") return common;
 	if (msg.type !== "RENDER_MATCHES") return true;
 	const alias = m.alias as Record<string, unknown> | null | undefined;
@@ -1289,7 +1314,7 @@ function handleInbound(msg: Inbound | undefined): void {
 			if (msg.more) body.push(moreRow());
 			if (msg.newLogin) body.push(newLoginRow());
 			if (msg.fills) body.push(fillsRow(msg.fills));
-			render(body.join(""), msg.animate === true, msg.above === true, msg.maxHeight);
+			render(body.join(""), msg.animate === true, msg.above === true, msg.maxHeight, msg.scheme);
 			settledAt = performance.now();
 			post({ type: "UI_HIGHLIGHT", active: false });
 			break;
@@ -1297,7 +1322,7 @@ function handleInbound(msg: Inbound | undefined): void {
 		case "RENDER_LOCKED":
 			rows = [{ kind: "locked" }];
 			highlight = -1;
-			render(lockedRow(), msg.animate === true, msg.above === true, msg.maxHeight);
+			render(lockedRow(), msg.animate === true, msg.above === true, msg.maxHeight, msg.scheme);
 			settledAt = performance.now();
 			post({ type: "UI_HIGHLIGHT", active: false });
 			break;

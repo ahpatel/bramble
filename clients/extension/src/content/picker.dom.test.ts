@@ -238,6 +238,28 @@ describe("picker: losing the anchor field", () => {
 		expect(hostEl()!.style.transform).toBe("translate3d(40px, 334px, 0)");
 	});
 
+	it("centers a wider menu under a narrow field", async () => {
+		document.body.innerHTML = `<form><input id="user" type="email" name="email" /></form>`;
+		const field = document.getElementById("user") as HTMLInputElement;
+		stubRect(field, { ...BOX, width: 240 });
+		picker.showMatches([MATCH], field);
+		await frame();
+
+		// 300px menu under a 240px field at x=40: 30px of menu on each side.
+		expect(hostEl()!.style.transform).toBe("translate3d(10px, 334px, 0)");
+	});
+
+	it("centers a narrower menu under a wide field", async () => {
+		document.body.innerHTML = `<form><input id="user" type="email" name="email" /></form>`;
+		const field = document.getElementById("user") as HTMLInputElement;
+		stubRect(field, { ...BOX, width: 480 });
+		picker.showMatches([MATCH], field);
+		await frame();
+
+		// 440px menu under a 480px field at x=40: 20px inset on each side.
+		expect(hostEl()!.style.transform).toBe("translate3d(60px, 334px, 0)");
+	});
+
 	it("sits under the field while a modal has the page's scroll blocked", async () => {
 		// Angular CDK's scroll-block: <html> is position:fixed at top:-441px and
 		// window.scrollY reads 0, so the host's coordinates start 441px above the viewport.
@@ -600,7 +622,10 @@ describe("picker: Enter after an arrow key", () => {
 // loading (COEP, or removing its host), so it needs the same pick-time check as the iframe.
 describe("picker: the shadow fallback", () => {
 	/** Fall back to the shadow renderer on `field`, returning its row and the mousedown handler. */
-	function fallBack(field: HTMLInputElement): {
+	function fallBack(
+		field: HTMLInputElement,
+		opts?: { scheme?: "light" | "dark"; locked?: boolean },
+	): {
 		host: HTMLElement;
 		row: Element;
 		mousedown: EventListener;
@@ -628,14 +653,15 @@ describe("picker: the shadow fallback", () => {
 		});
 		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 		try {
-			picker.showMatches([MATCH], field);
+			if (opts?.locked) picker.showLocked(field, undefined, opts.scheme);
+			else picker.showMatches([MATCH], field, opts);
 			vi.advanceTimersByTime(700);
 		} finally {
 			vi.useRealTimers();
 		}
 		const host = document.getElementById("bramble-autofill-dropdown");
 		const shadow = host && shadows.get(host);
-		const row = shadow?.querySelector("[data-entry-id]");
+		const row = shadow?.querySelector(opts?.locked ? ".tp-item" : "[data-entry-id]");
 		const mousedown = shadow && mousedowns.get(shadow);
 		if (!host || !row || !mousedown) throw new Error("never fell back to the shadow renderer");
 		return { host, row, mousedown };
@@ -675,6 +701,28 @@ describe("picker: the shadow fallback", () => {
 		} finally {
 			vi.unstubAllGlobals();
 		}
+	});
+
+	it("draws light when the field's scheme is light", () => {
+		const { field } = setup();
+		const { row } = fallBack(field, { scheme: "light" });
+		expect(row.closest(".tp-dropdown")?.classList.contains("tp-dark")).toBe(false);
+	});
+
+	it("draws dark when the field's scheme is dark", () => {
+		const { field } = setup();
+		const { row } = fallBack(field, { scheme: "dark" });
+		expect(row.closest(".tp-dropdown")?.classList.contains("tp-dark")).toBe(true);
+	});
+
+	it("repaints a locked menu when the field's scheme changes", () => {
+		const { field } = setup();
+		const { row } = fallBack(field, { scheme: "light", locked: true });
+		const list = row.closest(".tp-dropdown")!;
+		expect(list.classList.contains("tp-dark")).toBe(false);
+
+		picker.showLocked(field, undefined, "dark");
+		expect(list.classList.contains("tp-dark")).toBe(true);
 	});
 
 	it("takes a real click on a visible row", () => {

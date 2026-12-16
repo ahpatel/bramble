@@ -11,7 +11,7 @@ import { hostIsTrustworthy } from "./legibility";
 import { onTeardown } from "./lifecycle";
 import { markMetrics } from "./mark";
 import { type MenuCollapse, startMenuCollapse } from "./menu-collapse";
-import { flipsAbove, maxMenuHeight, relayWidth } from "./placement";
+import { centeredLeft, flipsAbove, maxMenuHeight, relayWidth } from "./placement";
 import { currentTextScale, watchTextScale } from "./text-scale";
 
 const AUTOFILL_UI_URL = (() => {
@@ -47,7 +47,7 @@ let relayExit: MenuCollapse | null = null;
 function position(h: Hosted): void {
 	const width = relayWidth(h.rect.width, window.innerWidth);
 	const offset = hostOffset(h.host);
-	const x = Math.max(offset.x, Math.min(h.rect.x + offset.x, offset.x + window.innerWidth - width));
+	const x = centeredLeft(h.rect.x, h.rect.width, width, window.innerWidth) + offset.x;
 	// The iframe is 0 tall until the UI reports; once it has a height, place it above when the
 	// space below the field is too small. A relayed field often sits low in a checkout form.
 	const height = h.frame.getBoundingClientRect().height;

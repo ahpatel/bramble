@@ -3,7 +3,8 @@ import { expect, test } from "./fixtures";
 import { cornerColors, cornerTint, createVault, expectUnlocked, openPopup } from "./helpers";
 
 // The save card and its Username box draw in the colours Bramble draws with: Settings > Appearance's
-// Mode and the vault's palette, as the autofill menu does (autofill-inline.spec.ts).
+// Mode and the vault's palette. The autofill menu uses the same palette but takes its light/dark
+// choice from the field (autofill-inline.spec.ts).
 
 const PROMPT = "#bramble-corner-prompt";
 

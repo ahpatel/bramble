@@ -1,9 +1,10 @@
 // Bramble's popover colours (packages/core/src/styles/theme.css; theme-tokens.test.ts holds the
 // values to it) as the --tp-* tokens the UI drawn over pages paints with: light on `box`, dark under
-// `.tp-dark`, which paintColors sets from Settings > Appearance and lays a vault's palette over
-// (content/theme-colors.ts). The tint is the shown vault's colour, picked by a `.tp-tint-*` class
-// the same way; with none it is Bramble's own (Old rose), and black and white (`mono`) is the text
-// colour itself. It only marks: a link's text, the focus ring, the bar on the row the keys are on.
+// `.tp-dark`, which paintColors sets from Settings > Appearance (or the field's scheme for the menu)
+// and lays a vault's palette over (content/theme-colors.ts). The tint is the shown vault's colour,
+// picked by a `.tp-tint-*` class the same way; with none it is Bramble's own (Old rose), and black
+// and white (`mono`) is the text colour itself. It only marks: a link's text, the focus ring, the
+// bar on the row the keys are on.
 // The menu and the save card share all of it. The iframe menu (autofill-ui.ts) and the card's
 // username box (corner-field.html) can't import, so they carry this block verbatim;
 // template-parity.test.ts checks.

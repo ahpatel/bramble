@@ -21,6 +21,7 @@
 import { isExtensionOrigin } from "./ext-origin";
 import type { FrameRelay, RelayRect } from "./frame-relay";
 import type { AliasRowState } from "./html/dropdown-alias";
+import type { MenuScheme } from "./menu-scheme";
 import type { MatchSummary } from "./types";
 
 // The UI announces itself; this frame cannot go looking for it. `window.frames`
@@ -41,6 +42,8 @@ export type RelayRender =
 			carriedId?: string;
 			// The user's compact density: one-line rows.
 			compact?: boolean;
+			// The field's light/dark choice; absent means follow the app's Theme.
+			scheme?: MenuScheme;
 			// The match list was capped; draw the "keep typing" note after the rows.
 			more?: boolean;
 			// A trailing "new login" row, under a login field's matches (#213).
@@ -48,7 +51,7 @@ export type RelayRender =
 			// An identity menu's last line: what a pick sends.
 			fills?: string;
 	  }
-	| { kind: "locked" };
+	| { kind: "locked"; scheme?: MenuScheme };
 
 export interface RelayClientHandlers {
 	onPick(entryId: string, otpOnly: boolean): void;
@@ -117,7 +120,7 @@ function flush(): void {
 				(render.alias && render.alias.state !== "busy" ? 1 : 0);
 	if (render.kind === "locked") {
 		renderedIds = new Set();
-		post({ type: "RENDER_LOCKED" });
+		post({ type: "RENDER_LOCKED", scheme: render.scheme });
 		return;
 	}
 	renderedIds = new Set(render.matches.map((m) => m.id));
@@ -130,6 +133,7 @@ function flush(): void {
 		alias: render.alias,
 		carriedId: render.carriedId,
 		compact: render.compact === true,
+		scheme: render.scheme,
 		more: render.more === true,
 		newLogin: render.newLogin === true,
 		fills: render.fills,

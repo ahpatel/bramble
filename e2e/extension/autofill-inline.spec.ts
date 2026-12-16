@@ -132,6 +132,64 @@ const ROUNDED_LOGIN = `<!doctype html><html><head><title>login</title><style>
 	</form>
 </body></html>`;
 
+const DARK_LOGIN = `<!doctype html><html><head><title>login</title><style>
+	:root { color-scheme: dark; }
+	body { margin: 40px; background: #101216; color: #f3f4f6; }
+	form { width: 340px; }
+	input {
+		display: block; width: 100%; height: 42px; box-sizing: border-box;
+		border: 1px solid #3a4048; border-radius: 8px;
+		padding: 0 44px 0 11px;
+		font: 14px ui-sans-serif, system-ui, sans-serif;
+		color: #f3f4f6; background: #15171c;
+	}
+	input + input { margin-top: 12px; }
+</style></head><body>
+	<form>
+		<input id="user" name="username" type="text" autocomplete="username" />
+		<input id="pass" name="password" type="password" autocomplete="current-password" />
+		<button type="submit">Sign in</button>
+	</form>
+</body></html>`;
+
+const CENTER_NARROW_LOGIN = `<!doctype html><html><head><title>login</title><style>
+	body { margin: 40px; background: #eef0f3; }
+	form { width: 300px; }
+	input {
+		display: block; width: 240px; height: 42px; box-sizing: border-box;
+		border: 1px solid rgb(185, 192, 201); border-radius: 0;
+		padding: 0 44px 0 11px;
+		font: 14px Georgia, "Times New Roman", serif;
+		color: rgb(23, 32, 43); background: rgb(255, 255, 255);
+	}
+	input + input { margin-top: 12px; }
+</style></head><body>
+	<form>
+		<input id="user" name="username" type="text" autocomplete="username" />
+		<input id="pass" name="password" type="password" autocomplete="current-password" />
+		<button type="submit">Sign in</button>
+	</form>
+</body></html>`;
+
+const CENTER_WIDE_LOGIN = `<!doctype html><html><head><title>login</title><style>
+	body { margin: 40px; background: #eef0f3; }
+	form { width: 540px; }
+	input {
+		display: block; width: 480px; height: 42px; box-sizing: border-box;
+		border: 1px solid rgb(185, 192, 201); border-radius: 0;
+		padding: 0 44px 0 11px;
+		font: 14px Georgia, "Times New Roman", serif;
+		color: rgb(23, 32, 43); background: rgb(255, 255, 255);
+	}
+	input + input { margin-top: 12px; }
+</style></head><body>
+	<form>
+		<input id="user" name="username" type="text" autocomplete="username" />
+		<input id="pass" name="password" type="password" autocomplete="current-password" />
+		<button type="submit">Sign in</button>
+	</form>
+</body></html>`;
+
 async function serve(page: Page, html: string, host = "example\\.com"): Promise<void> {
 	await page
 		.context()
@@ -144,6 +202,14 @@ async function serve(page: Page, html: string, host = "example\\.com"): Promise<
 
 function pickerFrame(page: Page): Frame | undefined {
 	return page.frames().find((f) => f.url().includes("autofill-ui.html"));
+}
+
+/** How far the picker's host is from centered on the field, in CSS px. */
+async function menuCenterOffset(page: Page): Promise<number> {
+	const field = await page.locator("#user").boundingBox();
+	const menu = await page.locator('div[id^="tp-"]').boundingBox();
+	if (!field || !menu) return Number.POSITIVE_INFINITY;
+	return Math.abs(menu.x + menu.width / 2 - (field.x + field.width / 2));
 }
 
 /** Every mark host on the page, drawn or not. They are in page light DOM; their shadow roots are
@@ -229,8 +295,8 @@ async function fillShortcut(context: import("@playwright/test").BrowserContext) 
 	});
 }
 
-// The menu's own look in a light-scheme browser, whatever the field it opened from looks like.
-// The avatar is the app's soft tile: one of its 64 tones, with letters in a deep shade of it.
+// The menu's app look on a light field: the field chooses the light scheme, and the radius, type
+// and icons stay Bramble's. The avatar is the app's soft tile: one of its 64 tones.
 const BRAMBLE_LOOK = {
 	radius: "20px",
 	surface: "rgb(255, 255, 255)",
@@ -320,8 +386,8 @@ test("quiet mode: Tab keeps its native focus move, and the menu keeps Bramble's 
 	expect(menuBox).not.toBeNull();
 	expect(menuBox!.width).toBeCloseTo(fieldBox!.width, 0);
 
-	// Bramble's own card, not the square serif field it opened from: 8px corners, the system font,
-	// and the entry's own avatar colour with white initials.
+	// The app's shape and type, not the square serif field's: 20px corners, the system font, and
+	// the entry's own tone. The light field chose the light scheme.
 	expect(await menuLook(frame)).toEqual(BRAMBLE_LOOK);
 
 	await waitOutPickerClickGuard(page);
@@ -401,7 +467,10 @@ test("Enter on an empty field submits without filling", async ({ context, extens
 	await expect(page.locator("#pass")).toHaveValue("");
 });
 
-test("a rounded, tinted field leaves the menu's look alone", async ({ context, extensionId }) => {
+test("a rounded, tinted field keeps the app's shape and icons", async ({
+	context,
+	extensionId,
+}) => {
 	const popup = await context.newPage();
 	await createVault(popup, extensionId);
 	await openPopup(popup, extensionId);
@@ -421,7 +490,7 @@ test("a rounded, tinted field leaves the menu's look alone", async ({ context, e
 	expect(await menuLook(frame)).toEqual(BRAMBLE_LOOK);
 });
 
-test("the menu draws in the vault's palette and the Theme setting, and follows a change", async ({
+test("the menu draws in the vault's palette, in the field's scheme", async ({
 	context,
 	extensionId,
 }) => {
@@ -434,15 +503,7 @@ test("the menu draws in the vault's palette and the Theme setting, and follows a
 	await popup.getByLabel("Mode", { exact: true }).selectOption("dark");
 	await popup.getByLabel("Colors", { exact: true }).selectOption("catppuccin-mocha");
 
-	const page = await context.newPage();
-	await serve(page, SQUARE_LOGIN);
-	await page.goto("https://example.com/");
-	await page.locator("#user").click();
-	await clickMark(page);
-	await expect.poll(() => pickerFrame(page), { timeout: 20_000 }).toBeDefined();
-	const frame = pickerFrame(page)!;
-	await expect(frame.locator(".tp-item")).toHaveCount(1, { timeout: 10_000 });
-	const colors = () =>
+	const colorsOf = (frame: Frame) =>
 		frame.evaluate(() => {
 			const list = document.querySelector(".tp-list")!;
 			const cs = getComputedStyle(list);
@@ -452,22 +513,92 @@ test("the menu draws in the vault's palette and the Theme setting, and follows a
 				ink: getComputedStyle(list.querySelector(".tp-name")!).color,
 			};
 		});
-	// Mocha's card and text, dark, though the browser is light.
-	expect(await colors()).toEqual({
+
+	// A light-only sign-in keeps Mocha's light flavour (Latte) even though Bramble is in dark mode.
+	const lightPage = await context.newPage();
+	await serve(lightPage, SQUARE_LOGIN);
+	await lightPage.goto("https://example.com/");
+	await lightPage.locator("#user").click();
+	await clickMark(lightPage);
+	await expect.poll(() => pickerFrame(lightPage), { timeout: 20_000 }).toBeDefined();
+	const lightFrame = pickerFrame(lightPage)!;
+	await expect(lightFrame.locator(".tp-item")).toHaveCount(1, { timeout: 10_000 });
+	expect(await colorsOf(lightFrame)).toEqual({
+		dark: false,
+		surface: "rgb(239, 241, 245)",
+		ink: "rgb(76, 79, 105)",
+	});
+
+	// A dark field gets Mocha's dark flavour, still in dark mode.
+	const darkPage = await context.newPage();
+	await serve(darkPage, DARK_LOGIN);
+	await darkPage.goto("https://example.com/");
+	await darkPage.locator("#user").click();
+	await clickMark(darkPage);
+	await expect.poll(() => pickerFrame(darkPage), { timeout: 20_000 }).toBeDefined();
+	const darkFrame = pickerFrame(darkPage)!;
+	await expect(darkFrame.locator(".tp-item")).toHaveCount(1, { timeout: 10_000 });
+	expect(await colorsOf(darkFrame)).toEqual({
 		dark: true,
 		surface: "rgb(49, 50, 68)",
 		ink: "rgb(205, 214, 244)",
 	});
 
-	// Light mode in Settings repaints the open menu in Mocha's light flavour (Latte).
+	// Switching the app to Light and then Colors to Bramble repaints the palette but not the dark
+	// field's scheme: the menu stays dark in Bramble's dark surface, while the save card follows
+	// the app. Polling the changed surface waits for the palette change to reach the menu.
 	await popup.getByLabel("Mode", { exact: true }).selectOption("light");
-	await expect
-		.poll(colors)
-		.toEqual({ dark: false, surface: "rgb(239, 241, 245)", ink: "rgb(76, 79, 105)" });
-
-	// Bramble's own colours again.
 	await popup.getByLabel("Colors", { exact: true }).selectOption("bramble");
-	await expect.poll(async () => (await colors()).surface).toBe("rgb(255, 255, 255)");
+	await expect
+		.poll(() => colorsOf(darkFrame))
+		.toEqual({
+			dark: true,
+			surface: "oklch(0.285 0.012 255)",
+			ink: "oklch(0.97 0.0048 255)",
+		});
+
+	// Bramble's own colours on the light field are the light tokens again.
+	await expect.poll(async () => (await colorsOf(lightFrame)).surface).toBe("rgb(255, 255, 255)");
+});
+
+test("the menu centers on a narrow field", async ({ context, extensionId }) => {
+	const popup = await context.newPage();
+	await createVault(popup, extensionId);
+	await openPopup(popup, extensionId);
+	await seedExampleLogin(popup);
+	await setTrigger(popup, "icon");
+
+	const page = await context.newPage();
+	await serve(page, CENTER_NARROW_LOGIN);
+	await page.goto("https://example.com/");
+	await page.locator("#user").click();
+	await clickMark(page);
+	await expect.poll(() => pickerFrame(page), { timeout: 20_000 }).toBeDefined();
+	const frame = pickerFrame(page)!;
+	await expect(frame.locator(".tp-item-compact")).toHaveCount(1, { timeout: 10_000 });
+
+	// The 280px compact menu is wider than the 240px field: 20px on each side, not 40px right.
+	await expect.poll(() => menuCenterOffset(page)).toBeLessThanOrEqual(1);
+});
+
+test("the menu centers on a wide field", async ({ context, extensionId }) => {
+	const popup = await context.newPage();
+	await createVault(popup, extensionId);
+	await openPopup(popup, extensionId);
+	await seedExampleLogin(popup);
+	await setTrigger(popup, "icon");
+
+	const page = await context.newPage();
+	await serve(page, CENTER_WIDE_LOGIN);
+	await page.goto("https://example.com/");
+	await page.locator("#user").click();
+	await clickMark(page);
+	await expect.poll(() => pickerFrame(page), { timeout: 20_000 }).toBeDefined();
+	const frame = pickerFrame(page)!;
+	await expect(frame.locator(".tp-item-compact")).toHaveCount(1, { timeout: 10_000 });
+
+	// The 400px compact menu is narrower than the 480px field: 40px inset on each side.
+	await expect.poll(() => menuCenterOffset(page)).toBeLessThanOrEqual(1);
 });
 
 test("focus mode still opens the panel on focus; shortcut mode draws nothing", async ({

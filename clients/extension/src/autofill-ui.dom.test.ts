@@ -102,6 +102,19 @@ describe("autofill-ui: who may drive the picker", () => {
 	});
 });
 
+describe("autofill-ui: the menu's scheme", () => {
+	it("paints the scheme the render carries, not the app's Theme", async () => {
+		if (!adopted) throw new Error("the port was never adopted");
+		const list = () => document.querySelector(".tp-list");
+
+		adopted.port.postMessage({ type: "RENDER_MATCHES", matches: [MATCH], scheme: "light" });
+		await vi.waitFor(() => expect(list()?.classList.contains("tp-dark")).toBe(false));
+
+		adopted.port.postMessage({ type: "RENDER_MATCHES", matches: [MATCH], scheme: "dark" });
+		await vi.waitFor(() => expect(list()?.classList.contains("tp-dark")).toBe(true));
+	});
+});
+
 // Chromium can vouch that the picker is unobscured and unfiltered on screen (IntersectionObserver
 // v2), which catches a pointer-events: none decoy painted over it that no hit test sees. Clicks
 // wait for that; keyboard picks are deliberate and do not.

@@ -52,6 +52,7 @@ import { detailKind, type IdentitySection } from "./identity-detect";
 import { cancelIdentityFill, endIdentityFillPass, fillIdentity } from "./identity-fill";
 import { hostIsTrustworthy } from "./legibility";
 import { onTeardown, safeRequest, safeSendMessage } from "./lifecycle";
+import { menuSchemeFor } from "./menu-scheme";
 import {
 	holdGeneratedPassword,
 	requestGeneratedPassword,
@@ -365,10 +366,13 @@ function showMatchesFor(
 		removePicker();
 		return;
 	}
+	// The menu draws in the field's light/dark scheme, not the app's Theme; the save card keeps
+	// following Theme. A site that supports both schemes leaves the choice to the app.
+	const scheme = menuSchemeFor(field);
 	if (where === "local") {
 		dropRelayed();
 		affordance.setExpanded(field);
-		picker.showMatches(shown, field, { ...opts, compact, more, estimatedHeight });
+		picker.showMatches(shown, field, { ...opts, compact, scheme, more, estimatedHeight });
 		return;
 	}
 	picker.remove();
@@ -382,6 +386,7 @@ function showMatchesFor(
 		alias: opts?.alias,
 		carriedId: opts?.carriedId,
 		compact,
+		scheme,
 		more,
 		newLogin: opts?.newLogin === true,
 		fills: opts?.fills,
@@ -447,16 +452,17 @@ function showLockedFor(field: HTMLInputElement): void {
 		removePicker();
 		return;
 	}
+	const scheme = menuSchemeFor(field);
 	if (where === "local") {
 		dropRelayed();
 		affordance.setExpanded(field);
-		picker.showLocked(field, 76);
+		picker.showLocked(field, 76, scheme);
 		return;
 	}
 	picker.remove();
 	relayedField = field;
 	affordance.setExpanded(field);
-	showRelayed(rectOf(field), { kind: "locked" });
+	showRelayed(rectOf(field), { kind: "locked", scheme });
 	armRelayFallback(() => showLockedFor(field));
 }
 

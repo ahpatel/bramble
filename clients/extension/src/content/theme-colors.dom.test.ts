@@ -171,4 +171,36 @@ describe("applyColors", () => {
 		await new Promise((r) => setTimeout(r, 0));
 		expect(el.style.getPropertyValue("--tp-surface")).toBe("");
 	});
+
+	it("draws a menu in its field's scheme over the app's Theme", async () => {
+		h.stored["display.colors"] = { ...MOCHA, mode: "light" };
+		const { applyColors } = await import("./theme-colors");
+		const darkMenu = box();
+		const lightMenu = box();
+		document.body.append(darkMenu, lightMenu);
+		applyColors(darkMenu, "dark");
+		applyColors(lightMenu, "light");
+		await vi.waitFor(() => expect(darkMenu.style.getPropertyValue("--tp-surface")).toBe("#313244"));
+		expect(darkMenu.classList.contains("tp-dark")).toBe(true);
+		expect(lightMenu.classList.contains("tp-dark")).toBe(false);
+		expect(lightMenu.style.getPropertyValue("--tp-surface")).toBe("#eff1f5");
+	});
+
+	it("keeps a menu's field scheme when the app's Theme changes underneath it", async () => {
+		h.stored["display.colors"] = { ...MOCHA, mode: "dark" };
+		const { applyColors } = await import("./theme-colors");
+		const menu = box();
+		const card = box();
+		document.body.append(menu, card);
+		applyColors(menu, "light");
+		applyColors(card);
+		await vi.waitFor(() => expect(menu.style.getPropertyValue("--tp-surface")).toBe("#eff1f5"));
+
+		// The app switches to Light. The save card follows; the menu keeps the field's light scheme.
+		for (const cb of h.listeners) cb({ "display.colors": { newValue: MOCHA } }, "local");
+		expect(menu.classList.contains("tp-dark")).toBe(false);
+		expect(menu.style.getPropertyValue("--tp-surface")).toBe("#eff1f5");
+		expect(card.classList.contains("tp-dark")).toBe(false);
+		expect(card.style.getPropertyValue("--tp-surface")).toBe("#eff1f5");
+	});
 });

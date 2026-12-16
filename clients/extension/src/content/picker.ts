@@ -17,7 +17,8 @@ import { t } from "./i18n";
 import { EARLY_CLICK_MS, hostIsTrustworthy } from "./legibility";
 import { onTeardown } from "./lifecycle";
 import { type MenuCollapse, startMenuCollapse } from "./menu-collapse";
-import { flipsAbove, HIT_TEST_MS, maxMenuHeight, pickerWidth } from "./placement";
+import type { MenuScheme } from "./menu-scheme";
+import { centeredLeft, flipsAbove, HIT_TEST_MS, maxMenuHeight, pickerWidth } from "./placement";
 import { styleShadow } from "./shadow-style";
 import { applyTextScale, currentTextScale, textScaleIn, watchTextScale } from "./text-scale";
 import { applyColors } from "./theme-colors";
@@ -59,6 +60,8 @@ type RowOpts = {
 	carriedId?: string;
 	// The user's compact density: one-line rows.
 	compact?: boolean;
+	// The field's light/dark choice; absent means follow the app's Theme.
+	scheme?: MenuScheme;
 	// The match list was capped; draw the "keep typing" note after the rows.
 	more?: boolean;
 	// A trailing "new login" row, under a login field's matches (#213).
@@ -91,6 +94,8 @@ function renderKey(matches: MatchSummary[], opts?: RowOpts): string {
 	const c = opts?.carriedId ? `c:${opts.carriedId}\0` : "";
 	// The density setting can change under an open menu; the same rows drawn the other way repaint.
 	const k = opts?.compact ? "k:1\0" : "";
+	// The field's scheme is part of what is on screen: a theme switch on the site is a repaint.
+	const h = opts?.scheme ? `h:${opts.scheme}\0` : "";
 	const m = opts?.more ? "m:1\0" : "";
 	const n = opts?.newLogin ? "n:1\0" : "";
 	const f = opts?.fills ? `f:${opts.fills}\0` : "";
@@ -103,6 +108,7 @@ function renderKey(matches: MatchSummary[], opts?: RowOpts): string {
 		f +
 		i +
 		k +
+		h +
 		(opts?.suggest ? `s:${opts.suggest.password}\0` : "") +
 		matchesKey(matches)
 	);
@@ -253,14 +259,10 @@ function computePlacement(
 	offset: { x: number; y: number } = { x: window.scrollX, y: window.scrollY },
 ): { x: number; y: number; width: number; above: boolean; maxHeight: number } {
 	const width = pickerWidth(rect.width, pickerCompact, window.innerWidth, currentTextScale());
-	// Keep the menu inside the viewport even when the field itself is wider (200% zoom on a
-	// narrow screen): clamp the left edge after the width is known. `offset` maps a viewport
-	// point to the host's containing block (host-offset.ts), which is not the document when the
-	// page positions <html> or <body>.
-	const x = Math.max(
-		offset.x,
-		Math.min(rect.left + offset.x, offset.x + window.innerWidth - width),
-	);
+	// Center on the field, then clamp to the viewport. `offset` maps a viewport point to the host's
+	// containing block (host-offset.ts), which is not the document when the page positions <html>
+	// or <body>.
+	const x = centeredLeft(rect.left, rect.width, width, window.innerWidth) + offset.x;
 	const spaceBelow = window.innerHeight - rect.bottom;
 	const spaceAbove = rect.top;
 	// Flip only when above is genuinely better; a menu taller than both sides stays below, capped
@@ -424,6 +426,8 @@ let shadowOtpOnly = false;
 // the remove-and-re-add cycle that caused flicker on dynamic pages.
 let openMatchesKey = "";
 let openDropdownKind: "matches" | "locked" | null = null;
+/** The locked menu's field scheme, so a scheme change repaints it without a re-mount. */
+let openLockedScheme: MenuScheme | undefined;
 
 function removeDropdown(): void {
 	// The exit animation owns the host until it finishes; a fill response landing mid-flight must
@@ -441,6 +445,7 @@ function removeDropdown(): void {
 	setAnchorField(null);
 	openMatchesKey = "";
 	openDropdownKind = null;
+	openLockedScheme = undefined;
 }
 
 function positionDropdown(field: HTMLInputElement): void {
@@ -474,7 +479,7 @@ function mountDropdown(
 	watchTextScale();
 	applyTextScale(shadow, shadow.querySelector(".tp-dropdown") as HTMLElement);
 	const listEl = shadow.querySelector<HTMLElement>(".tp-dropdown");
-	if (listEl) applyColors(listEl);
+	if (listEl) applyColors(listEl, opts?.scheme);
 	// The notes under the rows describe the list: the capped-list note, and what an identity sends.
 	const notes = [".tp-more", ".tp-fills"]
 		.map((sel) => listEl?.querySelector(sel)?.id)
@@ -582,14 +587,20 @@ function buildDropdown(matches: MatchSummary[], field: HTMLInputElement, opts?: 
 	});
 }
 
-function buildLockedDropdown(field: HTMLInputElement): void {
+function buildLockedDropdown(field: HTMLInputElement, scheme?: MenuScheme): void {
 	if (dropdownEl && anchorField === field && openDropdownKind === "locked") {
+		if (openLockedScheme !== scheme) {
+			const listEl = dropdownShadow?.querySelector<HTMLElement>(".tp-dropdown");
+			if (listEl) applyColors(listEl, scheme);
+			openLockedScheme = scheme;
+		}
 		positionDropdown(field);
 		return;
 	}
 	const fresh = !dropdownEl || anchorField !== field || openDropdownKind !== "locked";
-	const root = mountDropdown(field, dropdownLocked(), undefined, fresh);
+	const root = mountDropdown(field, dropdownLocked(), { scheme }, fresh);
 	openDropdownKind = "locked";
+	openLockedScheme = scheme;
 
 	// mousedown beats the field's blur; otherwise the row never gets the click.
 	root.addEventListener("mousedown", (e) => {
@@ -633,6 +644,8 @@ type IframeRender =
 			carriedId?: string;
 			// The user's compact density: one-line rows.
 			compact?: boolean;
+			// The field's light/dark choice; absent means follow the app's Theme.
+			scheme?: MenuScheme;
 			// The match list was capped; draw the "keep typing" note after the rows.
 			more?: boolean;
 			// A trailing "new login" row, under a login field's matches (#213).
@@ -649,6 +662,8 @@ type IframeRender =
 	  }
 	| {
 			kind: "locked";
+			// The field's light/dark choice; absent means follow the app's Theme.
+			scheme?: MenuScheme;
 			animate?: boolean;
 			above?: boolean;
 			estimatedHeight?: number;
@@ -796,6 +811,7 @@ function flushPendingRender(): void {
 			alias: render.alias,
 			carriedId: render.carriedId,
 			compact: render.compact === true,
+			scheme: render.scheme,
 			more: render.more === true,
 			newLogin: render.newLogin === true,
 			fills: render.fills,
@@ -806,6 +822,7 @@ function flushPendingRender(): void {
 	} else {
 		postToUi({
 			type: "RENDER_LOCKED",
+			scheme: render.scheme,
 			animate: render.animate === true,
 			above: render.above === true,
 			maxHeight: pickerMaxHeight,
@@ -836,8 +853,9 @@ function armReadinessTimeout(): void {
 					fills: render.fills,
 					identity: render.identity === true,
 					compact: render.compact === true,
+					scheme: render.scheme,
 				});
-			else buildLockedDropdown(field);
+			else buildLockedDropdown(field, render.scheme);
 		}
 	}, 700);
 }
@@ -869,8 +887,9 @@ function iframeShow(field: HTMLInputElement, render: IframeRender): void {
 					fills: render.fills,
 					identity: render.identity === true,
 					compact: render.compact === true,
+					scheme: render.scheme,
 				})
-			: "\0locked";
+			: `\0locked${render.scheme ? `h:${render.scheme}` : ""}`;
 	if (iframeReady && key === iframeMatchesKey) return;
 	iframeMatchesKey = key;
 	pendingRender = render;
@@ -986,6 +1005,7 @@ function showMatchesUi(matches: MatchSummary[], field: HTMLInputElement, opts?: 
 		alias: opts?.alias,
 		carriedId: opts?.carriedId,
 		compact: opts?.compact === true,
+		scheme: opts?.scheme,
 		more: opts?.more === true,
 		newLogin: opts?.newLogin === true,
 		fills: opts?.fills,
@@ -994,13 +1014,17 @@ function showMatchesUi(matches: MatchSummary[], field: HTMLInputElement, opts?: 
 	});
 }
 
-function showLockedUi(field: HTMLInputElement, estimatedHeight?: number): void {
+function showLockedUi(
+	field: HTMLInputElement,
+	estimatedHeight?: number,
+	scheme?: MenuScheme,
+): void {
 	cancelExit();
 	if (uiMode === "shadow") {
-		buildLockedDropdown(field);
+		buildLockedDropdown(field, scheme);
 		return;
 	}
-	iframeShow(field, { kind: "locked", estimatedHeight });
+	iframeShow(field, { kind: "locked", estimatedHeight, scheme });
 }
 
 // Handshake: READY from OUR iframe's window on an extension origin (a page-forged postMessage has a

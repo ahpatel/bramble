@@ -191,5 +191,9 @@ Two consequences worth stating, because both have been got wrong:
 - **Trigger mode**: `pref.autofillTrigger`, the Settings choice of how the list is
   reached: `icon` draws the mark and nothing else, `focus` opens the list on focus,
   and `shortcut` draws nothing and leaves the browser command as the only path.
+- **Menu scheme**: the light or dark palette set the in-page menu draws in, chosen
+  from the field's effective surface (or its declared `color-scheme`) rather than the
+  app's Theme. A site supporting both schemes, or no signal off the top page, leaves
+  the choice to Theme. The save card still follows Theme.
 - **Carry**: the card or login this tab picked last, so the next field's menu leads
   with the entry already used on the page.

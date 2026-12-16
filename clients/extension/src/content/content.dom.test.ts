@@ -1219,6 +1219,13 @@ describe("content: row density", () => {
 		send({ type: "AUTOFILL_DENSITY", payload: { density: "compact" } });
 		expect(compactOf(showMatches.mock.calls.at(-1))).toBe(true);
 	});
+
+	it("tells the picker the field's light scheme", () => {
+		openWith("comfortable");
+		expect(showMatches.mock.calls.at(-1)?.[2]).toEqual(
+			expect.objectContaining({ scheme: "light" }),
+		);
+	});
 });
 
 describe("content: direct select response binding", () => {

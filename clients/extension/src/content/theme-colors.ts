@@ -1,9 +1,11 @@
 import type { SharedColors } from "@core/app/palettes";
 import { api } from "./content-api";
+import type { MenuScheme } from "./menu-scheme";
 
-// The colours Bramble draws with (Settings > Appearance: Theme and the vault's palette) on the UI it
-// draws over pages: the fallback menu and the save card (docs/autofill.md, "The menu's look"). The
-// popup leaves them in storage; the iframe menu and the card's username box read the same key
+// The colours Bramble draws with (the vault's palette and tint) on the UI it draws over pages: the
+// fallback menu and the save card (docs/autofill.md, "The menu's look"). The menu picks the
+// palette's light or dark set from its field; the save card follows Settings > Appearance's Theme.
+// The popup leaves them in storage; the iframe menu and the card's username box read the same key
 // themselves (autofill-ui.ts, corner-field.ts).
 
 export const COLORS_KEY = "display.colors";
@@ -50,23 +52,29 @@ function sharedColors(raw: unknown): SharedColors | null {
 	return mode === "light" || mode === "dark" || mode === "system" ? (raw as SharedColors) : null;
 }
 
+/** The shared colours in the field's scheme, in place of the app's Theme. */
+function withScheme(colors: SharedColors | null, scheme?: MenuScheme): SharedColors | null {
+	return scheme ? { ...(colors ?? {}), mode: scheme } : colors;
+}
+
 let shared: SharedColors | null = null;
-/** What is on screen: a menu and a save card can be up together. */
-const painted = new Set<HTMLElement>();
+/** What is on screen and the scheme it chose: a menu and a save card can be up together, and a
+ *  menu keeps its field's scheme when the app's Theme changes underneath it. */
+const painted = new Map<HTMLElement, MenuScheme | undefined>();
 let watching = false;
 
 const repaint = () => {
-	for (const box of painted) {
-		if (box.isConnected) paintColors(box, shared);
+	for (const [box, scheme] of painted) {
+		if (box.isConnected) paintColors(box, withScheme(shared, scheme));
 		else painted.delete(box);
 	}
 };
 
 /** Paint `box` now and keep it in step: the stored colours can arrive a moment after the first UI
  *  of a page, and the Theme setting or the OS scheme can change while it is open. */
-export function applyColors(box: HTMLElement): void {
-	painted.add(box);
-	paintColors(box, shared);
+export function applyColors(box: HTMLElement, scheme?: MenuScheme): void {
+	painted.set(box, scheme);
+	paintColors(box, withScheme(shared, scheme));
 	if (watching) return;
 	watching = true;
 	window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener("change", repaint);

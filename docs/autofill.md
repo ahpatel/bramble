@@ -398,13 +398,18 @@ the fill without a second thing to explain.
 
 ### The menu's look
 
-The menu and the save card draw in the colours the popup draws with: Settings > Appearance's
-**Mode** (light, dark, or System, which follows the OS), the open vault's **Colors** palette, and
-the open vault's colour as the tint. The popup's root hands all three to `shell.shareColors`, which
-keeps them in extension storage as `display.colors`, as `shareTextSize` keeps `display.textSize`.
-Everything that draws over pages reads the key itself and follows changes, including an OS scheme
-change under System: `content/theme-colors.ts` for the shadow menu and the save card, and twins in
-`autofill-ui.ts` (the iframe menu) and `corner-field.ts` (the card's Username box). `paintColors`
+The save card draws in the colours the popup draws with: Settings > Appearance's **Mode** (light,
+dark, or System, which follows the OS), the open vault's **Colors** palette, and the open vault's
+colour as the tint. The menu uses the same palette and tint, but its light or dark set comes from
+the field it opens from (see below), not from Mode. The popup's root hands all three to
+`shell.shareColors`, which keeps them in extension storage as `display.colors`, as
+`shareTextSize` keeps `display.textSize`.
+Everything that draws over pages reads the key itself and follows changes. The save card follows
+an OS scheme change under System; a menu that has a field scheme keeps it. `content/theme-colors.ts`
+serves the shadow menu and the save card, with twins in `autofill-ui.ts` (the iframe menu) and
+`corner-field.ts` (the card's Username box). A menu passes the shared colours with `mode` replaced
+by its field scheme, so `paintColors` stays the same in all three; the save card passes the stored
+colours unchanged and follows Mode. `paintColors`
 sets the `.tp-dark` class, a `.tp-tint-*` class for the vault's colour, and lays the palette's
 colours for that scheme over Bramble's: card and card text for the surface and ink, then muted
 text, border, primary and destructive. Only hex values reach a declaration, as palettes are hex
@@ -417,7 +422,24 @@ it, so they carry the block verbatim, and `template-parity.test.ts` holds those 
 three `paintColors`, equal. The tint marks only a few things, as in the app: the bar on the row the
 keys are on, links ("New login", "Not now", "Show") and focus rings.
 
-The rest of the menu is fixed and follows the app: 20px corners (14px on the rows inside), the
+The menu chooses light or dark from its anchor field. `content/menu-scheme.ts` composites the
+field's translucent ancestors onto the first opaque surface, then falls back to the field's or
+page's `color-scheme` when a background image hides the colour. A site that supports both schemes
+leaves the choice to Mode, and so does no signal at all (a transparent field inside a payment
+frame, or a background image with no declared `color-scheme`), rather than assuming the browser's
+white canvas; only a walk that reaches the top page's root treats the canvas as white. A light-only
+sign-in therefore gets a light menu even when Bramble is in dark mode; a dark input on a light page
+gets a dark menu. The save card keeps following Mode. Colour parsing, luminance and compositing are
+shared with the in-field mark in `content/css-color.ts`, so ink and menus use one light/dark cutoff.
+The answer is cached for a second, and a render carries it to the iframe or the shadow renderer,
+which paint the matching palette set.
+
+The menu is centered on its field. Its width is still the 300–440px clamp (280–400 compact), so a
+narrow field gets balanced overhang and a wide field an even inset; `centeredLeft` in
+`placement.ts` clamps the result to the viewport, and `relay-host.ts` centers on the relayed rect
+the same way. The entrance still unfolds from the top center, which now sits over the field.
+
+The rest of the menu follows the app's shape and type: 20px corners (14px on the rows inside), the
 system font, and a round tile per entry with its initials, in the same soft colour the app's list
 gives that entry. `iconFor` picks one of 64 tones from the name exactly as the app's
 `entryIconIndex` does, so an entry keeps its colour from the app to every site. The tones are
@@ -434,9 +456,10 @@ is the app's dialog in the same terms: a bold title with a close button, filled 
 edge, and a footer of a tinted text button beside a black pill, with "More" on the left.
 
 For a while (#252) the menu sampled the anchor field instead: its corner radius, background, text
-and border colours, and font, so it would look part of each form. It was taken out. A field's
-colours are often a state rather than its look, and on Wagepoint's sign-in the menu wore the
-field's validation red for its border and divider.
+and border colours, and font. That was taken out: a field's colours are often a state rather than
+its look, and on Wagepoint's sign-in the menu wore the field's validation red for its border and
+divider. The field now supplies only the light/dark choice; radius, surface, ink, border and font
+stay the app's.
 
 Settings -> General -> **Dropdown rows** chooses the row layout independently of how the menu is
 opened. **Comfortable** (the default) gives the entry title the full row, wrapping to a second line
@@ -1108,7 +1131,8 @@ entry ids and secrets must never ride it.
 The relayed rect is clamped to the child frame's content box, and a rect that misses
 that box is dropped: a frame's word for where its field is cannot park the picker
 anywhere on the merchant's page. Only the anchor rect is clamped, so the menu still
-extends below a 47px frame when it has to. Ownership is the second boundary: the UI
+extends below a 47px frame when it has to, and horizontally by at most half its own
+width around the clamped anchor. Ownership is the second boundary: the UI
 announces its relay id to every frame in the tab, so the relay chain records which
 frame opened each id and rejects an anchor or withdrawal from any other frame; a
 sibling that learns the id cannot move or close another frame's picker.

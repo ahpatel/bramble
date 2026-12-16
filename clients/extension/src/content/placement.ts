@@ -51,6 +51,25 @@ export function relayWidth(fieldWidth: number, viewportWidth: number): number {
 	return Math.min(Math.max(fieldWidth, 300), 440, Math.max(0, viewportWidth - 8));
 }
 
+/**
+ * The menu's left edge when centered on its field, clamped to the viewport.
+ *
+ * Centering is what makes a menu wider than its field (a narrow field) or narrower than it (a wide
+ * one) read as anchored: the overhang or inset is the same on both sides, and the entrance's
+ * top-center origin sits over the field. A menu at the viewport edge shifts back inside rather than
+ * running off it.
+ */
+export function centeredLeft(
+	anchorLeft: number,
+	anchorWidth: number,
+	menuWidth: number,
+	viewportWidth: number,
+): number {
+	const preferred = anchorLeft + anchorWidth / 2 - menuWidth / 2;
+	const most = Math.max(0, viewportWidth - menuWidth);
+	return Math.max(0, Math.min(preferred, most));
+}
+
 /** How long a picked menu takes to collapse into the mark. */
 export const MENU_COLLAPSE_MS = 240;
 /** How often an open picker hit-tests its field. */

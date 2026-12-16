@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+	centeredLeft,
 	flipsAbove,
 	MAX_MENU_HEIGHT,
 	MIN_MENU_HEIGHT,
@@ -85,5 +86,31 @@ describe("pickerWidth", () => {
 		expect(relayWidth(120, 900)).toBe(300);
 		expect(relayWidth(900, 2000)).toBe(440);
 		expect(relayWidth(300, 160)).toBe(152);
+	});
+});
+
+describe("centeredLeft", () => {
+	it("centers a wider menu under a narrow field", () => {
+		// 100 + 120 - 150 = 70: 30px of menu on each side of the 240px field.
+		expect(centeredLeft(100, 240, 300, 900)).toBe(70);
+	});
+
+	it("centers a narrower menu under a wide field", () => {
+		// 100 + 240 - 220 = 120: 20px inset on each side of the 480px field.
+		expect(centeredLeft(100, 480, 440, 900)).toBe(120);
+	});
+
+	it("is the field's own left when the widths match", () => {
+		expect(centeredLeft(40, 320, 320, 900)).toBe(40);
+	});
+
+	it("shifts back inside the viewport at either edge", () => {
+		expect(centeredLeft(0, 240, 300, 900)).toBe(0);
+		expect(centeredLeft(800, 100, 300, 900)).toBe(600);
+	});
+
+	it("keeps a 200% zoom menu inside a 320px viewport", () => {
+		// 160 CSS px viewport, a 120px field, the 152px compact menu: -6 clamps to 0.
+		expect(centeredLeft(10, 120, 152, 160)).toBe(0);
 	});
 });

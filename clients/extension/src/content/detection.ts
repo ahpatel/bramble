@@ -1090,7 +1090,7 @@ const CAPTCHA_SELECTORS = [
 ];
 
 /** `el`'s parent, stepping out of a shadow root through its host. */
-function parentAcrossShadow(el: Element): Element | null {
+export function parentAcrossShadow(el: Element): Element | null {
 	if (el.parentElement) return el.parentElement;
 	const root = el.getRootNode();
 	return root instanceof ShadowRoot ? root.host : null;

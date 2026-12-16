@@ -1,3 +1,5 @@
+import { isLightColor, parseColor } from "./css-color";
+
 /** The in-field mark's geometry for a field `fieldHeight` px tall, in page px.
  *
  * The berry grows with the field (16px on a small field, 28px at most), the button around it is
@@ -131,51 +133,9 @@ export function markBaseInset(width: number, height: number, reserved: number): 
 	return reserved > 0 && left >= Math.max(60, width / 2) ? Math.max(inset, past) : inset;
 }
 
-/** An sRGB channel's share of full light, its transfer curve undone. */
-const linear = (c: number): number => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
-
-const RGB_SPACES = new Set(["srgb", "display-p3", "a98-rgb", "prophoto-rgb", "rec2020"]);
-
-/**
- * The relative luminance of a computed colour, from 0 for black to 1 for white, or null in a form
- * this can't read. A computed colour keeps the space the page wrote it in: Tailwind's
- * `oklch(0.97 0 0)` comes back as that, not as `rgb(245, 245, 245)`. Wide-gamut RGB is read as
- * sRGB and OKLab's lightness is cubed, near enough to choose between black and white.
- */
-function luminance(color: string): number | null {
-	const m = /^(rgba?|color|oklab|oklch|lab|lch)\(([^()]*)\)$/.exec(color.trim().toLowerCase());
-	if (!m) return null;
-	const args = (m[2]!.split("/")[0] ?? "").trim().split(/[\s,]+/);
-	const space = m[1] === "color" ? args.shift() : m[1];
-	// `none` is zero, and a percentage is of the channel's whole range.
-	const at = (i: number, range: number): number => {
-		const v = args[i] ?? "";
-		if (v === "none") return 0;
-		return v.endsWith("%") ? (Number.parseFloat(v) / 100) * range : Number.parseFloat(v);
-	};
-	const rgb = (range: number, decode: (c: number) => number): number =>
-		0.2126 * decode(at(0, range) / range) +
-		0.7152 * decode(at(1, range) / range) +
-		0.0722 * decode(at(2, range) / range);
-	let y: number;
-	if (space === "rgb" || space === "rgba") y = rgb(255, linear);
-	else if (space && RGB_SPACES.has(space)) y = rgb(1, linear);
-	else if (space === "srgb-linear") y = rgb(1, (c) => c);
-	else if (space?.startsWith("xyz")) y = at(1, 1);
-	else if (space === "lab" || space === "lch") {
-		const l = at(0, 100);
-		y = l > 8 ? ((l + 16) / 116) ** 3 : l / 903.3;
-	} else if (space === "oklab" || space === "oklch") y = at(0, 1) ** 3;
-	else return null;
-	return Number.isFinite(y) ? y : null;
-}
-
-/** The luminance at which black and white contrast alike with a colour: (Y + 0.05)² = 0.05 × 1.05. */
-const EVEN_CONTRAST = Math.sqrt(0.05 * 1.05) - 0.05;
-
 /** True for an ink that black reads better on than white. One this can't read counts as dark, the
  *  usual ink. */
 export function isLightInk(color: string): boolean {
-	const y = luminance(color);
-	return y !== null && y > EVEN_CONTRAST;
+	const parsed = parseColor(color);
+	return parsed !== null && isLightColor(parsed);
 }

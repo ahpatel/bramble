@@ -82,6 +82,20 @@ describe("hosting a descendant's picker", () => {
 		expect(hostEl()!.style.transform).toBe("translate3d(24px, 354px, 0)");
 	});
 
+	it("centers a wider menu under a narrow relayed field", () => {
+		showRelayHost({ relayId: "relay-1", rect: { ...ANCHOR.rect, width: 240 } });
+
+		// 300px menu under a 240px field at x=24: 30px each side, clamped to the left edge.
+		expect(hostEl()!.style.transform).toBe("translate3d(0px, 354px, 0)");
+	});
+
+	it("centers a narrower menu under a wide relayed field", () => {
+		showRelayHost({ relayId: "relay-1", rect: { ...ANCHOR.rect, width: 480 } });
+
+		// 440px menu under a 480px field at x=24: 20px inset each side.
+		expect(hostEl()!.style.transform).toBe("translate3d(44px, 354px, 0)");
+	});
+
 	it("parks from the containing block's origin, not the document's", () => {
 		// Angular CDK's scroll-block: <html> is position:fixed at top:-441px and
 		// window.scrollY reads 0, so the host's coordinates start 441px above the viewport.

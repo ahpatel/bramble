@@ -254,19 +254,23 @@ async function untilHeard(
 }
 
 /** The relayed host's place on the merchant page each time the extension moves it. */
-async function recordHostPlaces(page: Page): Promise<() => Promise<{ x: number; y: number }[]>> {
+async function recordHostPlaces(
+	page: Page,
+): Promise<() => Promise<{ x: number; y: number; width: number }[]>> {
 	await page.evaluate(() => {
-		const places: { x: number; y: number }[] = [];
+		const places: { x: number; y: number; width: number }[] = [];
 		(window as unknown as { __places: typeof places }).__places = places;
 		const host = document.querySelector<HTMLElement>('div[id^="tp-"]');
 		if (!host) throw new Error("no host");
 		new MutationObserver(() => {
 			const r = host.getBoundingClientRect();
-			places.push({ x: r.x, y: r.y });
+			places.push({ x: r.x, y: r.y, width: r.width });
 		}).observe(host, { attributes: true, attributeFilter: ["style"] });
 	});
 	return () =>
-		page.evaluate(() => (window as unknown as { __places: { x: number; y: number }[] }).__places);
+		page.evaluate(
+			() => (window as unknown as { __places: { x: number; y: number; width: number }[] }).__places,
+		);
 }
 
 async function setUp(context: import("@playwright/test").BrowserContext, extensionId: string) {
@@ -826,7 +830,10 @@ test("anchors under the field while the page's scroll is blocked by a modal", as
 	const field = await cardFrame(page).locator("#number").boundingBox();
 	const host = await page.locator('div[id^="tp-"]').boundingBox();
 	expect(Math.abs((host?.y ?? 0) - ((field?.y ?? 0) + (field?.height ?? 0)))).toBeLessThan(20);
-	expect(Math.abs((host?.x ?? 0) - (field?.x ?? 0))).toBeLessThan(20);
+	// The menu is wider than the card input; it is centered on the field, not left-aligned.
+	expect(
+		Math.abs((host?.x ?? 0) + (host?.width ?? 0) / 2 - ((field?.x ?? 0) + (field?.width ?? 0) / 2)),
+	).toBeLessThan(20);
 });
 
 const FORGING_CARD_FRAME = CARD_FRAME.replace("</body>", `${FORGER}</body>`);
@@ -870,7 +877,7 @@ test("a click just after the relayed picker moves does not fill", async ({
 	expect(await fills()).toBe(1);
 });
 
-test("a frame cannot park the relayed picker outside its own box", async ({
+test("a frame cannot park the relayed picker's anchor outside its own box", async ({
 	context,
 	extensionId,
 }) => {
@@ -886,20 +893,40 @@ test("a frame cannot park the relayed picker outside its own box", async ({
 	const frame = (await page.locator("#cardframe").boundingBox())!;
 	const places = await recordHostPlaces(page);
 
+	const center = async () => {
+		const h = await hostBox(page);
+		return h ? h.x + h.width / 2 : Number.NaN;
+	};
+
+	// A rect past the frame's right edge is clamped back inside it.
 	await cardFrame(page).evaluate(() =>
 		(window as any).__forgeAnchor({ x: 600, y: -280, width: 200, height: 20 }),
 	);
 	// An anchor inside the frame, sent after it, moves the host, so the one before has been handled.
 	await cardFrame(page).evaluate(() =>
-		(window as any).__forgeAnchor({ x: 40, y: 0, width: 200, height: 20 }),
+		(window as any).__forgeAnchor({ x: 200, y: 0, width: 200, height: 20 }),
 	);
-	await expect.poll(async () => (await hostBox(page))!.x).toBeCloseTo(frame.x + 40, 0);
+	await expect.poll(center).toBeCloseTo(frame.x + 300, 0);
 
+	// A narrow field at the frame's left edge is centered too; a sentinel anchor follows so the
+	// narrow one has been handled by the time the places are read.
+	await cardFrame(page).evaluate(() =>
+		(window as any).__forgeAnchor({ x: 0, y: 0, width: 20, height: 20 }),
+	);
+	await cardFrame(page).evaluate(() =>
+		(window as any).__forgeAnchor({ x: 200, y: 0, width: 200, height: 20 }),
+	);
+	await expect.poll(center).toBeCloseTo(frame.x + 300, 0);
+
+	// The menu is centered on the relayed field, so it may overhang the frame by half its width,
+	// while its centre stays inside the frame.
 	const seen = await places();
 	expect(seen.length).toBeGreaterThan(0);
 	for (const host of seen) {
-		expect(host.x).toBeGreaterThanOrEqual(frame.x - 1);
-		expect(host.x).toBeLessThan(frame.x + frame.width);
+		const hostCenter = host.x + host.width / 2;
+		expect(hostCenter).toBeGreaterThanOrEqual(frame.x - 1);
+		expect(hostCenter).toBeLessThanOrEqual(frame.x + frame.width + 1);
+		expect(host.x).toBeGreaterThanOrEqual(frame.x - host.width / 2 - 1);
 		expect(host.y).toBeGreaterThanOrEqual(frame.y);
 		expect(host.y).toBeLessThanOrEqual(frame.y + frame.height + 4);
 	}
@@ -926,7 +953,7 @@ test("another frame on the page cannot move the relayed picker", async ({
 	// The field's own frame moves its field after that, and sends its anchor again on the resize
 	// that follows. The host follows it, so the ad's anchor has been handled by then.
 	await cardFrame(page).evaluate(() => {
-		(document.getElementById("number") as HTMLElement).style.marginLeft = "40px";
+		(document.getElementById("number") as HTMLElement).style.marginLeft = "120px";
 	});
 	await page.locator("#cardframe").evaluate((el) => {
 		(el as HTMLElement).style.width = `${(el as HTMLElement).offsetWidth + 1}px`;

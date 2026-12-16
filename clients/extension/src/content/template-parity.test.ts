@@ -259,6 +259,11 @@ describe("the shared colours are painted the same way everywhere", () => {
 		}
 	});
 
+	it("resolves the menu's field scheme identically in both menu renderers", () => {
+		const fn = "function withScheme(";
+		expect(source(uiSource, fn, "\n}\n")).toBe(source(colorsSource, fn, "\n}\n"));
+	});
+
 	it("reads the key the popup writes", () => {
 		for (const src of [...copies, colorsSource]) {
 			expect(src).toContain('COLORS_KEY = "display.colors"');
