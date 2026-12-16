@@ -25,7 +25,7 @@ keywords:
   - old design
   - old look
   - previous design
-updatedDate: 2026-12-03
+updatedDate: 2026-12-15
 ---
 
 Each vault can have its own colors, so you can tell at a glance which one is open.
@@ -34,5 +34,5 @@ Each vault can have its own colors, so you can tell at a glance which one is ope
 2. Under **Theme**, choose **Colors**: **Bramble**,<Since commit="db9b0b1b"> **Legacy**,</Since> or one of Catppuccin's **Frappé**, **Macchiato** or **Mocha**.<Since commit="db9b0b1b"> **Legacy** is how Bramble looked before its December 2026 redesign: plain greys, your system's font, smaller text and squarer buttons. The screens themselves stay as they are now.</Since>
 3. Choose **Mode**: **Light**, **Dark** or **System**, which follows your device. In light mode, every Catppuccin palette uses Catppuccin's light flavor, Latte.
 
-- The colors belong to the vault, so they follow it to your other devices, and its unlock screen shows them too.<Since commit="4571d1a2" on="chromium firefox"> In the browser extension, the autofill menu and the card that offers to save a login on websites use your colors and mode as well.</Since>
+- The colors belong to the vault, so they follow it to your other devices, and its unlock screen shows them too.<Until commit="2da2d627" on="chromium firefox"> In the browser extension, the autofill menu and the card that offers to save a login on websites use your colors and mode as well.</Until><Since commit="2da2d627" on="chromium firefox"> In the browser extension, the card that offers to save a login on websites uses your colors and mode as well. The autofill menu uses your colors and tint, and chooses light or dark from the field it opens from, so a light-only site stays light even in dark mode.</Since>
 - **Increase contrast** takes priority over a palette's colors. See [Make text larger or increase contrast](/docs/make-text-larger).
